@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>타자 RPG</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D 장면: 전투 화면 뒤에 깔린다 -->
+  <div id="scene-container"></div>
+
+  <!-- 1. 시작 화면 -->
+  <section id="screen-start" class="screen active">
+    <div class="panel">
+      <h1 class="title">타자 RPG</h1>
+      <p class="subtitle">빠르고 정확하게 쳐서 괴물을 쓰러뜨려라</p>
+
+      <h2>언어 선택</h2>
+      <div class="choice-group" id="language-choices">
+        <button class="choice selected" data-language="ko">한글</button>
+        <button class="choice" data-language="en">영어</button>
+      </div>
+
+      <h2>직업 선택</h2>
+      <div class="choice-group job-group" id="job-choices">
+        <button class="choice job selected" data-job="warrior">
+          <span class="job-name">전사</span>
+          <span class="job-desc">5연속 성공 시 2배 공격</span>
+        </button>
+        <button class="choice job" data-job="mage">
+          <span class="job-name">마법사</span>
+          <span class="job-desc">받은 데미지 2배 반사</span>
+        </button>
+        <button class="choice job" data-job="tank">
+          <span class="job-name">탱커</span>
+          <span class="job-desc">공격 1회 무효화</span>
+        </button>
+        <button class="choice job" data-job="healer">
+          <span class="job-name">힐러</span>
+          <span class="job-desc">체력 10% 회복</span>
+        </button>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="btn-continue" disabled>이어하기</button>
+        <button class="btn primary" id="btn-new-game">처음부터</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 전투 화면 -->
+  <section id="screen-battle" class="screen">
+    <div class="battle-top">
+      <div class="stage-label" id="stage-label">STAGE 1</div>
+      <div class="bar-wrap">
+        <span class="bar-name">괴물</span>
+        <div class="bar"><div class="bar-fill monster-hp" id="monster-hp-fill"></div></div>
+        <span class="bar-value" id="monster-hp-text">100 / 100</span>
+      </div>
+    </div>
+
+    <div class="battle-bottom">
+      <div class="prompt-box">
+        <div class="prompt-text" id="prompt-text">(2단계에서 출제 문장이 여기에 나옵니다)</div>
+        <div class="prompt-source" id="prompt-source"></div>
+      </div>
+      <div class="bar time-bar"><div class="bar-fill time" id="time-fill"></div></div>
+      <input type="text" id="typing-input" class="typing-input" placeholder="여기에 입력하고 Enter" autocomplete="off" disabled>
+      <div class="status-row">
+        <div class="bar-wrap">
+          <span class="bar-name" id="player-name">전사</span>
+          <div class="bar"><div class="bar-fill player-hp" id="player-hp-fill"></div></div>
+          <span class="bar-value" id="player-hp-text">100 / 100</span>
+        </div>
+        <div class="combo" id="combo-text">연속 0</div>
+      </div>
+
+      <!-- 1단계 전용: 화면 전환 테스트 버튼 -->
+      <div class="debug-actions">
+        <button class="btn small" id="btn-test-clear">테스트: 스테이지 클리어</button>
+        <button class="btn small" id="btn-test-over">테스트: 게임 종료</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 스테이지 결과 화면 -->
+  <section id="screen-result" class="screen">
+    <div class="panel">
+      <h1 class="title" id="result-title">STAGE 1 클리어!</h1>
+      <table class="stats">
+        <tr><th>타수</th><td id="result-speed">- 타/분</td></tr>
+        <tr><th>정확도</th><td id="result-accuracy">- %</td></tr>
+        <tr><th>최대 연속 성공</th><td id="result-combo">-</td></tr>
+        <tr><th>걸린 시간</th><td id="result-time">-</td></tr>
+      </table>
+      <div class="actions">
+        <button class="btn primary" id="btn-next-stage">다음 스테이지</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 게임 종료 화면 -->
+  <section id="screen-end" class="screen">
+    <div class="panel">
+      <h1 class="title" id="end-title">게임 종료</h1>
+      <table class="stats">
+        <tr><th>평균 타수</th><td id="end-speed">- 타/분</td></tr>
+        <tr><th>총 걸린 시간</th><td id="end-time">-</td></tr>
+        <tr><th>정확도</th><td id="end-accuracy">- %</td></tr>
+        <tr><th>도달한 스테이지</th><td id="end-stage">-</td></tr>
+      </table>
+      <div class="actions">
+        <button class="btn primary" id="btn-to-start">처음 화면으로</button>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
