@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>타자 RPG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 직업 아이콘 (화면 곳곳에서 <use>로 쓴다) -->
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <symbol id="icon-warrior" viewBox="0 0 24 24"><path d="M19 3 L21 5 L10 16 L8 14 Z M6.5 12.5 L11.5 17.5 M8.5 15.5 L4 20"/></symbol>
+    <symbol id="icon-mage" viewBox="0 0 24 24"><path d="M4 20 L13 11 M17 3 L18.2 5.8 L21 7 L18.2 8.2 L17 11 L15.8 8.2 L13 7 L15.8 5.8 Z"/></symbol>
+    <symbol id="icon-tank" viewBox="0 0 24 24"><path d="M12 3 L20 6 V12 C20 16.5 16.5 19.5 12 21 C7.5 19.5 4 16.5 4 12 V6 Z"/></symbol>
+    <symbol id="icon-healer" viewBox="0 0 24 24"><path d="M9.5 4 H14.5 V9.5 H20 V14.5 H14.5 V20 H9.5 V14.5 H4 V9.5 H9.5 Z"/></symbol>
+  </svg>
+
+  <!-- 3D 장면: 모든 화면 뒤에 깔린다 -->
+  <div id="scene-container"></div>
+
+  <!-- 1. 시작 화면 -->
+  <section id="screen-start" class="screen active">
+    <div class="hero">
+      <div class="kicker">&gt; LOAD typing_rpg.exe</div>
+      <h1 class="hero-title">타자 RPG<span class="cursor">_</span></h1>
+      <p class="hero-sub">빠르고 정확하게 쳐서 괴물을 쓰러뜨려라</p>
+    </div>
+
+    <div class="terminal side-panel">
+      <div class="terminal-head">
+        <span>SETUP / 새 게임</span>
+        <span class="accent">READY</span>
+      </div>
+      <div class="terminal-body">
+        <div class="field">
+          <div class="field-label">01 &nbsp;언어</div>
+          <div class="grid-2" id="language-choices">
+            <button type="button" class="choice selected" data-language="ko" aria-pressed="true">한글</button>
+            <button type="button" class="choice" data-language="en" aria-pressed="false">English</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">02 &nbsp;직업</div>
+          <div class="job-list" id="job-choices">
+            <button type="button" class="job-row selected" data-job="warrior" aria-pressed="true">
+              <span class="job-key">[1]</span>
+              <svg class="job-icon" aria-hidden="true"><use href="#icon-warrior"/></svg>
+              <span class="job-name">전사</span>
+              <span class="job-desc">5연속 성공 시 2배 공격</span>
+            </button>
+            <button type="button" class="job-row" data-job="mage" aria-pressed="false">
+              <span class="job-key">[2]</span>
+              <svg class="job-icon" aria-hidden="true"><use href="#icon-mage"/></svg>
+              <span class="job-name">마법사</span>
+              <span class="job-desc">받은 데미지 2배 반사</span>
+            </button>
+            <button type="button" class="job-row" data-job="tank" aria-pressed="false">
+              <span class="job-key">[3]</span>
+              <svg class="job-icon" aria-hidden="true"><use href="#icon-tank"/></svg>
+              <span class="job-name">탱커</span>
+              <span class="job-desc">공격 1회 무효화</span>
+            </button>
+            <button type="button" class="job-row" data-job="healer" aria-pressed="false">
+              <span class="job-key">[4]</span>
+              <svg class="job-icon" aria-hidden="true"><use href="#icon-healer"/></svg>
+              <span class="job-name">힐러</span>
+              <span class="job-desc">체력 10% 회복</span>
+            </button>
+          </div>
+        </div>
+
+        <p class="best-line" id="best-line"></p>
+
+        <div class="grid-2 actions">
+          <button type="button" class="btn ghost" id="btn-continue" disabled>이어하기</button>
+          <button type="button" class="btn primary" id="btn-new-game">처음부터 ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="hint">Enter 키로 시작 &nbsp;·&nbsp; 1~4 키로 직업 선택</div>
+  </section>
+
+  <!-- 2. 전투 화면 -->
+  <section id="screen-battle" class="screen">
+    <div class="topbar">
+      <div class="stage-box">
+        <span class="stage-label" id="stage-label">STAGE 1</span>
+        <span class="stage-sub" id="stage-sub">털복숭이 거인이 나타났다</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-name boss">거인</span>
+        <div class="bar boss"><div class="bar-fill" id="monster-hp-fill"></div></div>
+        <span class="bar-value" id="monster-hp-text">100 / 100</span>
+      </div>
+    </div>
+
+    <div class="float" id="float-text" aria-live="polite"></div>
+    <div class="ability-text" id="ability-text" aria-live="polite"></div>
+
+    <div class="battle-panel">
+      <div class="prompt-box">
+        <p class="prompt-text" id="prompt-text"></p>
+        <span class="prompt-source" id="prompt-source"></span>
+      </div>
+
+      <div class="time-row">
+        <div class="time-bar"><div class="time-fill" id="time-fill"></div></div>
+        <span class="time-text" id="time-text">0.0초</span>
+      </div>
+
+      <label class="input-box">
+        <span class="input-mark">&gt;</span>
+        <input type="text" id="typing-input" aria-label="입력" autocomplete="off" spellcheck="false" disabled>
+        <span class="input-hint">Enter로 공격</span>
+      </label>
+
+      <div class="status-row">
+        <div class="player-job">
+          <span class="job-badge"><svg class="job-icon" aria-hidden="true"><use id="player-icon" href="#icon-warrior"/></svg></span>
+          <span class="player-name" id="player-name">전사</span>
+        </div>
+        <div class="tokens" id="tokens" hidden>
+          <svg class="job-icon" aria-hidden="true"><use id="token-icon" href="#icon-mage"/></svg>
+          <span class="token-label" id="token-label">반사권</span>
+          <span class="token-count" id="token-count">×0</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-name">HP</span>
+          <div class="bar player"><div class="bar-fill" id="player-hp-fill"></div></div>
+          <span class="bar-value" id="player-hp-text">100 / 100</span>
+        </div>
+        <div class="combo-box">
+          <span class="combo-label">연속</span>
+          <div class="pips" id="combo-pips" aria-label="연속 성공 0번">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <span class="combo-count" id="combo-count">0</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 스테이지 결과 화면 -->
+  <section id="screen-result" class="screen">
+    <div class="hero">
+      <div class="kicker" id="result-kicker">&gt; STAGE 1 COMPLETE</div>
+      <h1 class="hero-title">CLEAR<span class="cursor magenta">_</span></h1>
+      <p class="hero-sub">거인이 무릎을 꿇었다</p>
+    </div>
+
+    <div class="terminal side-panel">
+      <div class="terminal-head">
+        <span>RESULT / 스테이지 결과</span>
+        <span class="accent" id="result-stage">STAGE 1</span>
+      </div>
+      <div class="terminal-body">
+        <div class="stat-row big">
+          <span class="stat-label">타수</span>
+          <span class="stat-value"><span id="result-speed">0</span><small> 타/분</small></span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">정확도</span>
+          <span class="stat-value"><span id="result-accuracy">0</span><small> %</small></span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">최대 연속 성공</span>
+          <span class="stat-value"><span id="result-combo">0</span><small> 번</small></span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">걸린 시간</span>
+          <span class="stat-value" id="result-time">0:00</span>
+        </div>
+
+        <div class="next-box">
+          <span class="next-title" id="next-title">NEXT ▸ STAGE 2</span>
+          <span class="next-boss" id="next-boss"></span>
+          <span class="next-info" id="next-info"></span>
+        </div>
+        <button type="button" class="btn primary" id="btn-next-stage">다음 스테이지 ▶</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 게임 종료 화면 (클리어 / 게임 오버) -->
+  <section id="screen-end" class="screen">
+    <div class="end-hero">
+      <div class="kicker" id="end-kicker">STAGE 1 – 5 COMPLETE</div>
+      <h1 class="end-title" id="end-title">ALL CLEAR</h1>
+      <p class="hero-sub" id="end-sub">모든 스테이지 클리어! 거인이 쓰러졌다</p>
+    </div>
+
+    <div class="terminal end-panel">
+      <div class="end-head">
+        <span id="end-record">FINAL RECORD</span>
+        <span id="end-best"></span>
+      </div>
+      <div class="stat-cards">
+        <div class="stat-card">
+          <span class="stat-label">평균 타수 <span class="new-badge" id="new-speed" hidden>NEW</span></span>
+          <span class="stat-value"><span id="end-speed">0</span><small> 타/분</small></span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">총 걸린 시간 <span class="new-badge" id="new-time" hidden>NEW</span></span>
+          <span class="stat-value" id="end-time">0:00</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">정확도</span>
+          <span class="stat-value"><span id="end-accuracy">0</span><small> %</small></span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">도달한 스테이지 <span class="new-badge" id="new-stage" hidden>NEW</span></span>
+          <span class="stat-value accent"><span id="end-stage">0</span><small> / 5</small></span>
+        </div>
+      </div>
+      <div class="end-actions">
+        <button type="button" class="btn primary" id="btn-retry">STAGE 1부터 다시</button>
+        <button type="button" class="btn ghost" id="btn-to-start">처음 화면으로</button>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

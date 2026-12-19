@@ -1,0 +1,935 @@
+/* 시안 C "네온 타자기" */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg: #05060c;
+  --panel: rgba(6, 10, 20, 0.84);
+  --cyan: #35f0ff;
+  --cyan-soft: #5cf3ff;
+  --magenta: #ff3ea5;
+  --magenta-soft: #ff8cc8;
+  --text: #dff9ff;
+  --bright: #f2fdff;
+  --muted: #a9c9d4;
+  --dim: #8fb3c0;
+  --faint: #5d7480;
+  --line: #1f3540;
+  --red: #ff3d6e;
+  --font: 'Nanum Gothic Coding', monospace;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+}
+
+button, input {
+  font-family: inherit;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--magenta);
+  outline-offset: 2px;
+}
+
+#scene-container {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+#scene-container canvas {
+  display: block;
+}
+
+/* ---------- 화면 전환 ---------- */
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: none;
+}
+
+.screen.active {
+  display: block;
+}
+
+/* ---------- 공통: 큰 제목 ---------- */
+.hero {
+  position: absolute;
+  left: 72px;
+  top: 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: calc(100% - 640px);
+}
+
+.kicker {
+  font-size: 15px;
+  color: var(--cyan);
+  letter-spacing: 0.12em;
+}
+
+.hero-title {
+  font-weight: 700;
+  font-size: 96px;
+  line-height: 1;
+  color: var(--bright);
+  text-shadow: 0 0 18px rgba(53, 240, 255, 0.75), 0 0 2px var(--cyan);
+}
+
+.cursor {
+  color: var(--magenta);
+  text-shadow: 0 0 18px rgba(255, 62, 165, 0.8);
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.hero-sub {
+  font-size: 18px;
+  color: var(--muted);
+}
+
+.hint {
+  position: absolute;
+  left: 72px;
+  bottom: 64px;
+  font-size: 14px;
+  color: var(--dim);
+}
+
+/* ---------- 공통: 터미널 창 ---------- */
+.terminal {
+  background: var(--panel);
+  border: 1px solid var(--cyan);
+  border-radius: 6px;
+  box-shadow: 0 0 24px rgba(53, 240, 255, 0.35), inset 0 0 24px rgba(53, 240, 255, 0.08);
+}
+
+.side-panel {
+  position: absolute;
+  right: 64px;
+  top: 64px;
+  bottom: 64px;
+  width: 480px;
+  display: flex;
+  flex-direction: column;
+}
+
+.terminal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid rgba(53, 240, 255, 0.4);
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.accent {
+  color: var(--cyan);
+}
+
+.terminal-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field + .field {
+  margin-top: 8px;
+}
+
+.field-label {
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* 선택 버튼 */
+.choice {
+  height: 46px;
+  border-radius: 4px;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid #2a4450;
+  background: transparent;
+  color: var(--muted);
+}
+
+.choice.selected {
+  border-color: var(--cyan);
+  background: rgba(53, 240, 255, 0.14);
+  color: var(--bright);
+  box-shadow: 0 0 14px rgba(53, 240, 255, 0.45);
+}
+
+.job-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.job-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 10px 14px;
+  text-align: left;
+  border-radius: 4px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: rgba(10, 18, 30, 0.6);
+  color: var(--text);
+}
+
+.job-row.selected {
+  border-color: var(--cyan);
+  background: rgba(53, 240, 255, 0.12);
+  box-shadow: 0 0 16px rgba(53, 240, 255, 0.4);
+}
+
+.job-key {
+  flex: none;
+  width: 26px;
+  font-size: 14px;
+  color: #6f8893;
+}
+
+.job-row.selected .job-key {
+  color: var(--magenta-soft);
+}
+
+.job-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--dim);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.job-row.selected .job-icon {
+  stroke: var(--cyan);
+}
+
+.job-name {
+  flex: none;
+  width: 64px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.job-desc {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.best-line {
+  margin-top: auto;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+.best-line strong {
+  color: var(--cyan);
+  font-weight: 700;
+}
+
+/* 일반 버튼 */
+.actions {
+  margin-top: 4px;
+}
+
+.btn {
+  height: 52px;
+  padding: 0 20px;
+  border-radius: 4px;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn.primary {
+  border: 1px solid var(--magenta-soft);
+  background: var(--magenta);
+  color: #0a0612;
+  box-shadow: 0 0 20px rgba(255, 62, 165, 0.6);
+}
+
+.btn small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--dim);
+}
+
+.btn.primary:hover {
+  background: #ff5cb4;
+}
+
+.btn.ghost {
+  border: 1px solid #2a4450;
+  background: transparent;
+  color: var(--text);
+}
+
+.btn.ghost:hover:not(:disabled) {
+  border-color: var(--cyan);
+}
+
+.btn:disabled {
+  border-style: dashed;
+  border-color: #3d5560;
+  color: #6f8893;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* ---------- 전투 화면 ---------- */
+.topbar {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 24px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 18px;
+  background: rgba(6, 10, 20, 0.78);
+  border: 1px solid rgba(53, 240, 255, 0.55);
+  border-radius: 6px;
+}
+
+.stage-box {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stage-label {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--bright);
+  text-shadow: 0 0 10px rgba(53, 240, 255, 0.7);
+}
+
+.stage-sub {
+  font-size: 12px;
+  color: var(--magenta-soft);
+}
+
+.bar-row {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bar-name {
+  flex: none;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.bar-name.boss {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--magenta-soft);
+}
+
+.bar {
+  flex: 1;
+  height: 14px;
+  border-radius: 3px;
+  overflow: hidden;
+  border: 1px solid var(--cyan);
+  background: rgba(53, 240, 255, 0.08);
+}
+
+.bar-fill {
+  width: 100%;
+  height: 100%;
+  transition: width 0.3s;
+}
+
+.bar.player .bar-fill {
+  background: var(--cyan);
+  box-shadow: 0 0 12px var(--cyan);
+}
+
+.bar.boss {
+  height: 18px;
+  border-color: var(--magenta);
+  background: rgba(255, 62, 165, 0.08);
+  box-shadow: 0 0 12px rgba(255, 62, 165, 0.35);
+}
+
+.bar.boss .bar-fill {
+  background: var(--magenta);
+  box-shadow: 0 0 14px var(--magenta);
+}
+
+.bar-value {
+  flex: none;
+  width: 92px;
+  text-align: right;
+  font-size: 15px;
+  color: var(--bright);
+}
+
+/* 직업 능력 알림 */
+.ability-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 200px;
+  text-align: center;
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--magenta-soft);
+  text-shadow: 0 0 18px rgba(255, 62, 165, 0.9);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.ability-text.show {
+  animation: ability-pop 1.2s ease-out forwards;
+}
+
+@keyframes ability-pop {
+  0% { transform: scale(0.7); opacity: 0; }
+  15% { transform: scale(1.1); opacity: 1; }
+  70% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
+/* 반사권·무효권 개수 */
+.tokens {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--magenta);
+  border-radius: 4px;
+  background: rgba(255, 62, 165, 0.08);
+}
+
+.tokens[hidden] {
+  display: none;
+}
+
+.tokens .job-icon {
+  stroke: var(--magenta-soft);
+}
+
+.tokens.empty {
+  border-color: #5a3a50;
+  background: transparent;
+}
+
+.tokens.empty .job-icon {
+  stroke: #6f8893;
+}
+
+.token-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.token-count {
+  min-width: 3ch;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--bright);
+}
+
+/* 데미지 숫자 */
+.float {
+  position: absolute;
+  left: 50%;
+  top: 140px;
+  font-size: 40px;
+  font-weight: 700;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.float.hit {
+  color: var(--cyan-soft);
+  text-shadow: 0 0 14px rgba(53, 240, 255, 0.9);
+  animation: float-up 0.9s ease-out forwards;
+}
+
+.float.miss {
+  color: var(--red);
+  text-shadow: 0 0 14px rgba(255, 61, 110, 0.9);
+  top: auto;
+  bottom: 330px;
+  left: 30%;
+  animation: float-up 0.9s ease-out forwards;
+}
+
+@keyframes float-up {
+  from { transform: translateY(16px); opacity: 1; }
+  to { transform: translateY(-24px); opacity: 0; }
+}
+
+.battle-panel {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 22px;
+  background: rgba(6, 10, 20, 0.86);
+  border: 1px solid var(--cyan);
+  border-radius: 6px;
+  box-shadow: 0 0 24px rgba(53, 240, 255, 0.3), inset 0 0 24px rgba(53, 240, 255, 0.06);
+}
+
+/* 맞으면 패널이 붉게 번쩍인다 */
+.battle-panel.hurt {
+  animation: hurt 0.4s ease-out;
+}
+
+@keyframes hurt {
+  from { border-color: var(--red); box-shadow: 0 0 40px rgba(255, 61, 110, 0.8), inset 0 0 40px rgba(255, 61, 110, 0.3); }
+}
+
+.prompt-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prompt-text {
+  font-size: 26px;
+  line-height: 1.55;
+  letter-spacing: 0.02em;
+  min-height: 1.55em;
+  white-space: pre-wrap;
+}
+
+.prompt-source {
+  font-size: 13px;
+  color: var(--dim);
+  min-height: 1.2em;
+}
+
+/* 글자별 색 (typing.js가 붙이는 클래스) */
+.char {
+  color: var(--faint);
+}
+
+.char.correct {
+  color: var(--cyan-soft);
+}
+
+.char.wrong {
+  color: #0a0612;
+  background: var(--magenta);
+  border-radius: 2px;
+}
+
+.char.pending {
+  color: var(--bright);
+  text-decoration: underline;
+  text-decoration-color: var(--magenta);
+  text-underline-offset: 6px;
+}
+
+.char.cursor-at {
+  box-shadow: inset 0 -3px 0 var(--magenta);
+}
+
+.time-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.time-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(53, 240, 255, 0.1);
+  overflow: hidden;
+}
+
+.time-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
+}
+
+.time-fill.low {
+  background: var(--red);
+  box-shadow: 0 0 10px var(--red);
+}
+
+.time-text {
+  flex: none;
+  width: 64px;
+  text-align: right;
+  font-size: 14px;
+  color: var(--bright);
+}
+
+.input-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--cyan);
+  border-radius: 4px;
+  background: #070c18;
+  box-shadow: inset 0 0 12px rgba(53, 240, 255, 0.12);
+}
+
+.input-mark {
+  flex: none;
+  color: #ff5cb4;
+  font-size: 18px;
+}
+
+#typing-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--bright);
+  font-size: 22px;
+}
+
+.input-hint {
+  flex: none;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.player-job {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.job-badge {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--cyan);
+  border-radius: 4px;
+  background: rgba(53, 240, 255, 0.1);
+}
+
+.job-badge .job-icon {
+  stroke: var(--cyan);
+}
+
+.player-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.combo-box {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.combo-label {
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.pips {
+  display: flex;
+  gap: 5px;
+}
+
+.pips span {
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  border: 1px solid #5a3a50;
+}
+
+.pips span.on {
+  border-color: var(--magenta);
+  background: var(--magenta);
+  box-shadow: 0 0 8px var(--magenta);
+}
+
+.combo-count {
+  min-width: 2ch;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--magenta-soft);
+}
+
+/* ---------- 스테이지 결과 화면 ---------- */
+.stat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(10, 18, 30, 0.6);
+}
+
+.stat-row.big {
+  border-color: var(--magenta);
+  background: rgba(255, 62, 165, 0.08);
+  box-shadow: 0 0 14px rgba(255, 62, 165, 0.25);
+}
+
+.stat-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.stat-value {
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--bright);
+}
+
+.stat-row.big .stat-value {
+  font-size: 40px;
+}
+
+.stat-value small {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.next-box {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  border-left: 2px solid var(--cyan);
+  background: rgba(53, 240, 255, 0.06);
+}
+
+.next-title {
+  font-size: 13px;
+  color: var(--cyan);
+}
+
+.next-boss {
+  font-size: 15px;
+}
+
+.next-info {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+/* ---------- 게임 종료 화면 ---------- */
+.end-hero {
+  position: absolute;
+  top: 56px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.end-hero .kicker {
+  letter-spacing: 0.3em;
+}
+
+.end-title {
+  font-weight: 700;
+  font-size: 104px;
+  line-height: 1;
+  color: var(--bright);
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 22px rgba(53, 240, 255, 0.8), 0 0 2px var(--cyan), 4px 0 0 rgba(255, 62, 165, 0.55);
+}
+
+.end-panel {
+  position: absolute;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  width: min(1000px, calc(100% - 64px));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 24px 24px;
+}
+
+.end-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.new-badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0a0612;
+  background: var(--magenta);
+  box-shadow: 0 0 10px var(--magenta);
+}
+
+.new-badge[hidden] {
+  display: none;
+}
+
+.stat-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(10, 18, 30, 0.6);
+}
+
+.stat-card .stat-value {
+  font-size: 36px;
+}
+
+.stat-value.accent {
+  color: var(--cyan);
+}
+
+.end-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.end-actions .btn {
+  min-width: 240px;
+}
+
+/* 게임 오버: 붉은 색조 */
+#screen-end.over .kicker,
+#screen-end.over .stat-value.accent {
+  color: #ff6b8f;
+}
+
+#screen-end.over .end-title {
+  color: #fff0f3;
+  text-shadow: -4px 0 0 rgba(53, 240, 255, 0.6), 4px 0 0 rgba(255, 30, 80, 0.85), 0 0 26px rgba(255, 30, 80, 0.8);
+  animation: glitch 3s steps(1) infinite;
+}
+
+#screen-end.over .terminal {
+  background: rgba(18, 4, 9, 0.88);
+  border-color: var(--red);
+  box-shadow: 0 0 24px rgba(255, 61, 110, 0.35), inset 0 0 24px rgba(255, 61, 110, 0.08);
+}
+
+#screen-end.over .stat-card {
+  border-color: #4a1a28;
+  background: rgba(30, 8, 14, 0.7);
+}
+
+#screen-end.over .btn.primary {
+  border-color: #ff8fab;
+  background: var(--red);
+  color: #12030a;
+  box-shadow: 0 0 20px rgba(255, 61, 110, 0.6);
+}
+
+#screen-end:not(.over) #btn-retry {
+  display: none;
+}
+
+@keyframes glitch {
+  0%, 92%, 100% { transform: translate(0, 0); }
+  93% { transform: translate(-4px, 1px); }
+  95% { transform: translate(3px, -2px); }
+  97% { transform: translate(-2px, 0); }
+}
+
+/* 동작 줄이기 설정 */
+@media (prefers-reduced-motion: reduce) {
+  .cursor,
+  #screen-end.over .end-title,
+  .battle-panel.hurt {
+    animation: none;
+  }
+  .ability-text.show {
+    animation: none;
+    opacity: 1;
+  }
+  .float.hit,
+  .float.miss {
+    animation: none;
+    opacity: 1;
+  }
+}
