@@ -54,18 +54,22 @@ function nextWord() {
   typing.setPrompt(text, `${poet}, 「${title}」`);
 }
 
+function setCombo(n) {
+  state.combo = n;
+  comboEl.textContent = `연속 ${n}`;
+}
+
 // 2단계: 판정 결과만 보여 준다. 체력과 데미지는 3단계에서 연결한다.
 function handleSubmit(result) {
   if (result.success) {
-    state.combo += 1;
+    setCombo(state.combo + 1);
     feedbackEl.className = 'feedback success';
     feedbackEl.textContent = `성공! ${result.strokes}타 · ${result.speed}타/분 · ${(result.elapsedMs / 1000).toFixed(1)}초`;
   } else {
-    state.combo = 0;
+    setCombo(0);
     feedbackEl.className = 'feedback fail';
     feedbackEl.textContent = '실패! 틀린 글자가 있습니다';
   }
-  comboEl.textContent = `연속 ${state.combo}`;
   nextWord();
 }
 
@@ -89,8 +93,7 @@ function startStage(stage) {
   state.stage = stage;
   document.getElementById('stage-label').textContent = `STAGE ${stage}`;
   document.getElementById('player-name').textContent = JOB_NAMES[state.job];
-  state.combo = 0;
-  comboEl.textContent = '연속 0';
+  setCombo(0);
   feedbackEl.textContent = '';
   showScreen('battle');
   nextWord();

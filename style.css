@@ -259,13 +259,10 @@ html, body {
   font-size: 1.8rem;
   letter-spacing: 0.04em;
   min-height: 2.4rem;
-}
-
-/* 출제 문장 글자별 색 */
-.prompt-text {
   white-space: pre-wrap;
 }
 
+/* 출제 문장 글자별 색 */
 .char {
   color: #c9c8d4;
 }
