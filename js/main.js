@@ -3,6 +3,7 @@ import { initScene } from './scene.js';
 import { TypingController } from './typing.js';
 import { getWords, pickWord } from './words.js';
 import { Battle } from './battle.js';
+import { getRecord, updateRecord, getProgress, saveProgress, clearProgress } from './storage.js';
 import { MAX_STAGE, STAGES, NEXT_PROMPT_DELAY, STAGE_END_DELAY } from './config.js';
 
 const JOB_NAMES = { warrior: '전사', mage: '마법사', tank: '탱커', healer: '힐러' };
@@ -117,9 +118,15 @@ function applyResult(result) {
     typing.disable();
     const summary = battle.finishStage();
     setTimeout(() => {
-      if (out.playerDead) showEnd(false);
-      else if (battle.stage >= MAX_STAGE) showEnd(true);
-      else showResult(summary);
+      if (out.playerDead) {
+        showEnd(false);
+      } else if (battle.stage >= MAX_STAGE) {
+        clearProgress();
+        showEnd(true);
+      } else {
+        saveProgress({ language: battle.language, job: battle.job, stage: battle.stage + 1, total: battle.total });
+        showResult(summary);
+      }
     }, STAGE_END_DELAY);
     return;
   }
@@ -148,9 +155,26 @@ function startStage(stage) {
   nextPrompt();
 }
 
-function newGame(stage = 1) {
+function newGame() {
   state.battle = new Battle({ job: state.job, language: state.language });
-  startStage(stage);
+  startStage(1);
+}
+
+function continueGame() {
+  const progress = getProgress();
+  if (!progress) return;
+  state.language = progress.language;
+  state.job = progress.job;
+  selectIn($('language-choices'), 'language', state.language);
+  selectIn($('job-choices'), 'job', state.job);
+  state.battle = new Battle({ job: progress.job, language: progress.language, total: progress.total });
+  startStage(progress.stage);
+}
+
+// 쓰러진 스테이지부터 다시: 그 스테이지 기록만 지우고, 앞에서 깬 기록은 이어 간다
+function retryStage() {
+  state.battle.restoreCheckpoint();
+  startStage(state.battle.stage);
 }
 
 // ---------- 전투 화면 표시 ----------
@@ -243,8 +267,44 @@ function showEnd(cleared) {
   $('end-accuracy').textContent = total.accuracy;
   $('end-stage').textContent = cleared ? MAX_STAGE : battle.stage;
   $('btn-retry').textContent = `STAGE ${battle.stage}부터 다시`;
+
+  const reached = cleared ? MAX_STAGE : battle.stage;
+  const isNew = updateRecord(battle.language, battle.job, {
+    stage: reached, cleared, speed: total.speed, playMs: total.playMs,
+  });
+  $('new-speed').hidden = !isNew.speed;
+  $('new-time').hidden = !isNew.time;
+  $('new-stage').hidden = !isNew.stage;
+  $('end-best').textContent = `BEST / ${bestText(getRecord(battle.language, battle.job))}`;
   showScreen('end');
   (cleared ? $('btn-to-start') : $('btn-retry')).focus();
+}
+
+// ---------- 최고 기록, 이어하기 ----------
+function bestText(record) {
+  if (record.bestSpeed !== null) {
+    return `${record.bestSpeed}타/분 · ${formatTime(record.bestTimeMs)} (클리어)`;
+  }
+  return record.bestStage > 0 ? `STAGE ${record.bestStage}까지 도달` : '기록 없음';
+}
+
+function refreshStartPanel() {
+  const record = getRecord(state.language, state.job);
+  $('best-line').innerHTML = '';
+  $('best-line').append(`최고 기록 (${LANGUAGE_NAMES[state.language]} · ${JOB_NAMES[state.job]}) `);
+  const strong = document.createElement('strong');
+  strong.textContent = bestText(record);
+  $('best-line').append(strong);
+
+  const progress = getProgress();
+  const button = $('btn-continue');
+  button.disabled = !progress;
+  button.textContent = progress ? `이어하기 ▸ STAGE ${progress.stage}` : '이어하기';
+  if (progress) {
+    const sub = document.createElement('small');
+    sub.textContent = `${LANGUAGE_NAMES[progress.language]} · ${JOB_NAMES[progress.job]}`;
+    button.append(sub);
+  }
 }
 
 // ---------- 시작 화면: 언어·직업 선택 ----------
@@ -266,8 +326,8 @@ function setupChoiceGroup(groupId, attr, onSelect) {
   });
 }
 
-setupChoiceGroup('language-choices', 'language', (v) => { state.language = v; });
-setupChoiceGroup('job-choices', 'job', (v) => { state.job = v; });
+setupChoiceGroup('language-choices', 'language', (v) => { state.language = v; refreshStartPanel(); });
+setupChoiceGroup('job-choices', 'job', (v) => { state.job = v; refreshStartPanel(); });
 
 // 시작 화면 키보드: 1~4로 직업 선택, Enter로 시작
 document.addEventListener('keydown', (event) => {
@@ -275,6 +335,7 @@ document.addEventListener('keydown', (event) => {
   if (JOB_KEYS[event.key]) {
     state.job = JOB_KEYS[event.key];
     selectIn($('job-choices'), 'job', state.job);
+    refreshStartPanel();
   } else if (event.key === 'Enter' && !event.target.closest('button')) {
     newGame();
   }
@@ -282,8 +343,14 @@ document.addEventListener('keydown', (event) => {
 
 $('btn-new-game').addEventListener('click', () => newGame());
 $('btn-next-stage').addEventListener('click', () => startStage(state.battle.stage + 1));
-$('btn-retry').addEventListener('click', () => newGame(state.battle.stage));
-$('btn-to-start').addEventListener('click', () => showScreen('start'));
+$('btn-continue').addEventListener('click', continueGame);
+$('btn-retry').addEventListener('click', retryStage);
+$('btn-to-start').addEventListener('click', () => {
+  refreshStartPanel();
+  showScreen('start');
+});
+
+refreshStartPanel();
 
 // ---------- 3D 장면 ----------
 initScene($('scene-container'));

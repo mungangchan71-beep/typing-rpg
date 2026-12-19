@@ -81,6 +81,8 @@
           </div>
         </div>
 
+        <p class="best-line" id="best-line"></p>
+
         <div class="grid-2 actions">
           <button type="button" class="btn ghost" id="btn-continue" disabled>이어하기</button>
           <button type="button" class="btn primary" id="btn-new-game">처음부터 ▶</button>
@@ -203,14 +205,15 @@
     <div class="terminal end-panel">
       <div class="end-head">
         <span id="end-record">FINAL RECORD</span>
+        <span id="end-best"></span>
       </div>
       <div class="stat-cards">
         <div class="stat-card">
-          <span class="stat-label">평균 타수</span>
+          <span class="stat-label">평균 타수 <span class="new-badge" id="new-speed" hidden>NEW</span></span>
           <span class="stat-value"><span id="end-speed">0</span><small> 타/분</small></span>
         </div>
         <div class="stat-card">
-          <span class="stat-label">총 걸린 시간</span>
+          <span class="stat-label">총 걸린 시간 <span class="new-badge" id="new-time" hidden>NEW</span></span>
           <span class="stat-value" id="end-time">0:00</span>
         </div>
         <div class="stat-card">
@@ -218,7 +221,7 @@
           <span class="stat-value"><span id="end-accuracy">0</span><small> %</small></span>
         </div>
         <div class="stat-card">
-          <span class="stat-label">도달한 스테이지</span>
+          <span class="stat-label">도달한 스테이지 <span class="new-badge" id="new-stage" hidden>NEW</span></span>
           <span class="stat-value accent"><span id="end-stage">0</span><small> / 5</small></span>
         </div>
       </div>

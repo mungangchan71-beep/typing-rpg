@@ -18,17 +18,25 @@ export function compareChars(typed, target) {
 }
 
 export class Battle {
-  constructor({ job, language }) {
+  /** total: 이어하기일 때 저장해 둔 기록 (없으면 0부터) */
+  constructor({ job, language, total = null }) {
     this.job = job;
     this.language = language;
-    this.total = emptyStats();
+    this.total = { ...emptyStats(), ...total };
+    this.checkpoint = { ...this.total };
     this.stage = 0;
+  }
+
+  /** 지금 스테이지를 시작하기 전의 전체 기록으로 되돌린다 (쓰러진 스테이지부터 다시 할 때) */
+  restoreCheckpoint() {
+    this.total = { ...this.checkpoint };
   }
 
   startStage(stage) {
     const cfg = STAGES[stage - 1];
     this.stage = stage;
     this.cfg = cfg;
+    this.checkpoint = { ...this.total };
     this.monsterMax = cfg.monsterHp;
     this.monsterHp = cfg.monsterHp;
     this.playerMax = PLAYER.hp;
