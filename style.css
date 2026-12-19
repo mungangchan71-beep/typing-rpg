@@ -1,3 +1,4 @@
+/* 시안 C "네온 타자기" */
 * {
   box-sizing: border-box;
   margin: 0;
@@ -5,15 +6,20 @@
 }
 
 :root {
-  --bg: #12131a;
-  --panel: rgba(20, 22, 32, 0.92);
-  --line: #3a3d52;
-  --text: #ecebf2;
-  --muted: #9a9cb0;
-  --accent: #e8a33d;
-  --monster: #d8443a;
-  --player: #4caf6a;
-  --time: #4a90e2;
+  --bg: #05060c;
+  --panel: rgba(6, 10, 20, 0.84);
+  --cyan: #35f0ff;
+  --cyan-soft: #5cf3ff;
+  --magenta: #ff3ea5;
+  --magenta-soft: #ff8cc8;
+  --text: #dff9ff;
+  --bright: #f2fdff;
+  --muted: #a9c9d4;
+  --dim: #8fb3c0;
+  --faint: #5d7480;
+  --line: #1f3540;
+  --red: #ff3d6e;
+  --font: 'Nanum Gothic Coding', monospace;
 }
 
 html, body {
@@ -22,10 +28,19 @@ html, body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  font-family: var(--font);
 }
 
-/* 3D 장면은 화면 전체에 깔린다 */
+button, input {
+  font-family: inherit;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--magenta);
+  outline-offset: 2px;
+}
+
 #scene-container {
   position: fixed;
   inset: 0;
@@ -36,7 +51,7 @@ html, body {
   display: block;
 }
 
-/* 화면 전환: active인 화면 하나만 보인다 */
+/* ---------- 화면 전환 ---------- */
 .screen {
   position: fixed;
   inset: 0;
@@ -45,326 +60,768 @@ html, body {
 }
 
 .screen.active {
+  display: block;
+}
+
+/* ---------- 공통: 큰 제목 ---------- */
+.hero {
+  position: absolute;
+  left: 72px;
+  top: 72px;
   display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: calc(100% - 640px);
 }
 
-#screen-start,
-#screen-result,
-#screen-end {
-  align-items: center;
-  justify-content: center;
-  background: rgba(10, 11, 16, 0.75);
+.kicker {
+  font-size: 15px;
+  color: var(--cyan);
+  letter-spacing: 0.12em;
 }
 
-.panel {
-  width: min(560px, 92vw);
-  padding: 36px 40px;
+.hero-title {
+  font-weight: 700;
+  font-size: 96px;
+  line-height: 1;
+  color: var(--bright);
+  text-shadow: 0 0 18px rgba(53, 240, 255, 0.75), 0 0 2px var(--cyan);
+}
+
+.cursor {
+  color: var(--magenta);
+  text-shadow: 0 0 18px rgba(255, 62, 165, 0.8);
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.hero-sub {
+  font-size: 18px;
+  color: var(--muted);
+}
+
+.hint {
+  position: absolute;
+  left: 72px;
+  bottom: 64px;
+  font-size: 14px;
+  color: var(--dim);
+}
+
+/* ---------- 공통: 터미널 창 ---------- */
+.terminal {
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  text-align: center;
+  border: 1px solid var(--cyan);
+  border-radius: 6px;
+  box-shadow: 0 0 24px rgba(53, 240, 255, 0.35), inset 0 0 24px rgba(53, 240, 255, 0.08);
 }
 
-.title {
-  font-size: 2.2rem;
-  color: var(--accent);
-  margin-bottom: 8px;
+.side-panel {
+  position: absolute;
+  right: 64px;
+  top: 64px;
+  bottom: 64px;
+  width: 480px;
+  display: flex;
+  flex-direction: column;
 }
 
-.subtitle {
-  color: var(--muted);
-  margin-bottom: 28px;
+.terminal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid rgba(53, 240, 255, 0.4);
+  font-size: 13px;
+  color: var(--dim);
 }
 
-.panel h2 {
-  font-size: 1rem;
-  color: var(--muted);
-  margin: 20px 0 10px;
+.accent {
+  color: var(--cyan);
+}
+
+.terminal-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field + .field {
+  margin-top: 8px;
+}
+
+.field-label {
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
 /* 선택 버튼 */
-.choice-group {
-  display: flex;
-  gap: 10px;
-  justify-content: center;
-}
-
-.job-group {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-
 .choice {
-  flex: 1;
-  padding: 12px;
-  background: transparent;
-  color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font: inherit;
+  height: 46px;
+  border-radius: 4px;
+  font-size: 17px;
+  font-weight: 700;
   cursor: pointer;
-}
-
-.choice:hover {
-  border-color: var(--muted);
+  border: 1px solid #2a4450;
+  background: transparent;
+  color: var(--muted);
 }
 
 .choice.selected {
-  border-color: var(--accent);
-  background: rgba(232, 163, 61, 0.12);
+  border-color: var(--cyan);
+  background: rgba(53, 240, 255, 0.14);
+  color: var(--bright);
+  box-shadow: 0 0 14px rgba(53, 240, 255, 0.45);
 }
 
-.choice.job {
+.job-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
+}
+
+.job-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 10px 14px;
+  text-align: left;
+  border-radius: 4px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: rgba(10, 18, 30, 0.6);
+  color: var(--text);
+}
+
+.job-row.selected {
+  border-color: var(--cyan);
+  background: rgba(53, 240, 255, 0.12);
+  box-shadow: 0 0 16px rgba(53, 240, 255, 0.4);
+}
+
+.job-key {
+  flex: none;
+  width: 26px;
+  font-size: 14px;
+  color: #6f8893;
+}
+
+.job-row.selected .job-key {
+  color: var(--magenta-soft);
+}
+
+.job-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--dim);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.job-row.selected .job-icon {
+  stroke: var(--cyan);
 }
 
 .job-name {
-  font-weight: bold;
-  font-size: 1.05rem;
+  flex: none;
+  width: 64px;
+  font-size: 17px;
+  font-weight: 700;
 }
 
 .job-desc {
-  font-size: 0.8rem;
+  font-size: 13px;
   color: var(--muted);
 }
 
 /* 일반 버튼 */
 .actions {
-  display: flex;
-  gap: 10px;
-  justify-content: center;
-  margin-top: 28px;
+  margin-top: auto;
 }
 
 .btn {
-  padding: 12px 28px;
-  background: #2a2d3e;
-  color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font: inherit;
+  height: 52px;
+  padding: 0 20px;
+  border-radius: 4px;
+  font-size: 17px;
+  font-weight: 700;
   cursor: pointer;
 }
 
-.btn:hover:not(:disabled) {
-  background: #353950;
-}
-
-.btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
 .btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #1a1a1a;
-  font-weight: bold;
+  border: 1px solid var(--magenta-soft);
+  background: var(--magenta);
+  color: #0a0612;
+  box-shadow: 0 0 20px rgba(255, 62, 165, 0.6);
 }
 
 .btn.primary:hover {
-  background: #f2b453;
+  background: #ff5cb4;
 }
 
-.btn.small {
-  padding: 6px 12px;
-  font-size: 0.8rem;
+.btn.ghost {
+  border: 1px solid #2a4450;
+  background: transparent;
+  color: var(--text);
 }
 
-/* 전투 화면: 위·아래 UI가 3D 장면 위에 겹친다 */
-#screen-battle {
-  flex-direction: column;
-  justify-content: space-between;
-  pointer-events: none;
+.btn.ghost:hover:not(:disabled) {
+  border-color: var(--cyan);
 }
 
-.battle-top,
-.battle-bottom {
-  pointer-events: auto;
-  padding: 16px 24px;
+.btn:disabled {
+  border-style: dashed;
+  border-color: #3d5560;
+  color: #6f8893;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
-.battle-top {
+/* ---------- 전투 화면 ---------- */
+.topbar {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 24px;
   display: flex;
   align-items: center;
   gap: 24px;
-  background: linear-gradient(rgba(10, 11, 16, 0.85), transparent);
+  padding: 12px 18px;
+  background: rgba(6, 10, 20, 0.78);
+  border: 1px solid rgba(53, 240, 255, 0.55);
+  border-radius: 6px;
 }
 
-.battle-bottom {
+.stage-box {
+  flex: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  background: linear-gradient(transparent, rgba(10, 11, 16, 0.9) 25%);
-  padding-top: 40px;
+  gap: 2px;
 }
 
 .stage-label {
-  font-size: 1.4rem;
-  font-weight: bold;
-  color: var(--accent);
-  white-space: nowrap;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--bright);
+  text-shadow: 0 0 10px rgba(53, 240, 255, 0.7);
 }
 
-.bar-wrap {
+.stage-sub {
+  font-size: 12px;
+  color: var(--magenta-soft);
+}
+
+.bar-row {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .bar-name {
-  min-width: 48px;
-  font-weight: bold;
+  flex: none;
+  font-size: 13px;
+  color: var(--dim);
 }
 
-.bar-value {
-  min-width: 80px;
-  text-align: right;
-  color: var(--muted);
-  font-size: 0.9rem;
+.bar-name.boss {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--magenta-soft);
 }
 
 .bar {
   flex: 1;
-  height: 16px;
-  background: #23252f;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  height: 14px;
+  border-radius: 3px;
   overflow: hidden;
+  border: 1px solid var(--cyan);
+  background: rgba(53, 240, 255, 0.08);
 }
 
 .bar-fill {
   width: 100%;
   height: 100%;
-  transition: width 0.25s;
+  transition: width 0.3s;
 }
 
-.bar-fill.monster-hp { background: var(--monster); }
-.bar-fill.player-hp { background: var(--player); }
-.bar-fill.time { background: var(--time); transition: none; }
+.bar.player .bar-fill {
+  background: var(--cyan);
+  box-shadow: 0 0 12px var(--cyan);
+}
 
-.time-bar {
+.bar.boss {
+  height: 18px;
+  border-color: var(--magenta);
+  background: rgba(255, 62, 165, 0.08);
+  box-shadow: 0 0 12px rgba(255, 62, 165, 0.35);
+}
+
+.bar.boss .bar-fill {
+  background: var(--magenta);
+  box-shadow: 0 0 14px var(--magenta);
+}
+
+.bar-value {
   flex: none;
-  height: 8px;
+  width: 92px;
+  text-align: right;
+  font-size: 15px;
+  color: var(--bright);
+}
+
+/* 데미지 숫자 */
+.float {
+  position: absolute;
+  left: 50%;
+  top: 140px;
+  font-size: 40px;
+  font-weight: 700;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.float.hit {
+  color: var(--cyan-soft);
+  text-shadow: 0 0 14px rgba(53, 240, 255, 0.9);
+  animation: float-up 0.9s ease-out forwards;
+}
+
+.float.miss {
+  color: var(--red);
+  text-shadow: 0 0 14px rgba(255, 61, 110, 0.9);
+  top: auto;
+  bottom: 330px;
+  left: 30%;
+  animation: float-up 0.9s ease-out forwards;
+}
+
+@keyframes float-up {
+  from { transform: translateY(16px); opacity: 1; }
+  to { transform: translateY(-24px); opacity: 0; }
+}
+
+.battle-panel {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 22px;
+  background: rgba(6, 10, 20, 0.86);
+  border: 1px solid var(--cyan);
+  border-radius: 6px;
+  box-shadow: 0 0 24px rgba(53, 240, 255, 0.3), inset 0 0 24px rgba(53, 240, 255, 0.06);
+}
+
+/* 맞으면 패널이 붉게 번쩍인다 */
+.battle-panel.hurt {
+  animation: hurt 0.4s ease-out;
+}
+
+@keyframes hurt {
+  from { border-color: var(--red); box-shadow: 0 0 40px rgba(255, 61, 110, 0.8), inset 0 0 40px rgba(255, 61, 110, 0.3); }
 }
 
 .prompt-box {
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .prompt-text {
-  font-size: 1.8rem;
-  letter-spacing: 0.04em;
-  min-height: 2.4rem;
-}
-
-/* 출제 문장 글자별 색 */
-.prompt-text {
+  font-size: 26px;
+  line-height: 1.55;
+  letter-spacing: 0.02em;
+  min-height: 1.55em;
   white-space: pre-wrap;
 }
 
+.prompt-source {
+  font-size: 13px;
+  color: var(--dim);
+  min-height: 1.2em;
+}
+
+/* 글자별 색 (typing.js가 붙이는 클래스) */
 .char {
-  color: #c9c8d4;
+  color: var(--faint);
 }
 
 .char.correct {
-  color: var(--player);
+  color: var(--cyan-soft);
 }
 
 .char.wrong {
-  color: #fff;
-  background: var(--monster);
-  border-radius: 3px;
+  color: #0a0612;
+  background: var(--magenta);
+  border-radius: 2px;
 }
 
 .char.pending {
-  color: var(--text);
+  color: var(--bright);
   text-decoration: underline;
-  text-decoration-color: var(--accent);
+  text-decoration-color: var(--magenta);
   text-underline-offset: 6px;
 }
 
-.char.cursor {
-  box-shadow: inset 0 -3px 0 var(--accent);
+.char.cursor-at {
+  box-shadow: inset 0 -3px 0 var(--magenta);
 }
 
-.feedback {
-  min-height: 1.4rem;
-  text-align: center;
-  font-weight: bold;
+.time-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
-.feedback.success {
-  color: var(--player);
+.time-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(53, 240, 255, 0.1);
+  overflow: hidden;
 }
 
-.feedback.fail {
-  color: var(--monster);
-}
-
-.prompt-source {
-  color: var(--muted);
-  font-size: 0.85rem;
-  min-height: 1.2rem;
-}
-
-.typing-input {
+.time-fill {
   width: 100%;
-  padding: 12px 16px;
-  font: inherit;
-  font-size: 1.3rem;
-  color: var(--text);
-  background: #1b1d28;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  outline: none;
+  height: 100%;
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
 }
 
-.typing-input:focus {
-  border-color: var(--accent);
+.time-fill.low {
+  background: var(--red);
+  box-shadow: 0 0 10px var(--red);
+}
+
+.time-text {
+  flex: none;
+  width: 64px;
+  text-align: right;
+  font-size: 14px;
+  color: var(--bright);
+}
+
+.input-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--cyan);
+  border-radius: 4px;
+  background: #070c18;
+  box-shadow: inset 0 0 12px rgba(53, 240, 255, 0.12);
+}
+
+.input-mark {
+  flex: none;
+  color: #ff5cb4;
+  font-size: 18px;
+}
+
+#typing-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--bright);
+  font-size: 22px;
+}
+
+.input-hint {
+  flex: none;
+  font-size: 13px;
+  color: var(--dim);
 }
 
 .status-row {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 22px;
 }
 
-.combo {
-  font-weight: bold;
-  color: var(--accent);
-  white-space: nowrap;
-}
-
-.debug-actions {
+.player-job {
+  flex: none;
   display: flex;
-  gap: 8px;
-  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
 }
 
-/* 결과 표 */
-.stats {
-  width: 100%;
-  margin-top: 20px;
-  border-collapse: collapse;
+.job-badge {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--cyan);
+  border-radius: 4px;
+  background: rgba(53, 240, 255, 0.1);
 }
 
-.stats th,
-.stats td {
-  padding: 10px 8px;
-  border-bottom: 1px solid var(--line);
+.job-badge .job-icon {
+  stroke: var(--cyan);
 }
 
-.stats th {
-  text-align: left;
+.player-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.combo-box {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.combo-label {
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.pips {
+  display: flex;
+  gap: 5px;
+}
+
+.pips span {
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  border: 1px solid #5a3a50;
+}
+
+.pips span.on {
+  border-color: var(--magenta);
+  background: var(--magenta);
+  box-shadow: 0 0 8px var(--magenta);
+}
+
+.combo-count {
+  min-width: 2ch;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--magenta-soft);
+}
+
+/* ---------- 스테이지 결과 화면 ---------- */
+.stat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(10, 18, 30, 0.6);
+}
+
+.stat-row.big {
+  border-color: var(--magenta);
+  background: rgba(255, 62, 165, 0.08);
+  box-shadow: 0 0 14px rgba(255, 62, 165, 0.25);
+}
+
+.stat-label {
+  font-size: 13px;
   color: var(--muted);
-  font-weight: normal;
 }
 
-.stats td {
-  text-align: right;
-  font-weight: bold;
+.stat-value {
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--bright);
+}
+
+.stat-row.big .stat-value {
+  font-size: 40px;
+}
+
+.stat-value small {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.next-box {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  border-left: 2px solid var(--cyan);
+  background: rgba(53, 240, 255, 0.06);
+}
+
+.next-title {
+  font-size: 13px;
+  color: var(--cyan);
+}
+
+.next-boss {
+  font-size: 15px;
+}
+
+.next-info {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+/* ---------- 게임 종료 화면 ---------- */
+.end-hero {
+  position: absolute;
+  top: 56px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.end-hero .kicker {
+  letter-spacing: 0.3em;
+}
+
+.end-title {
+  font-weight: 700;
+  font-size: 104px;
+  line-height: 1;
+  color: var(--bright);
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 22px rgba(53, 240, 255, 0.8), 0 0 2px var(--cyan), 4px 0 0 rgba(255, 62, 165, 0.55);
+}
+
+.end-panel {
+  position: absolute;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  width: min(1000px, calc(100% - 64px));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 24px 24px;
+}
+
+.end-head {
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.stat-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(10, 18, 30, 0.6);
+}
+
+.stat-card .stat-value {
+  font-size: 36px;
+}
+
+.stat-value.accent {
+  color: var(--cyan);
+}
+
+.end-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.end-actions .btn {
+  min-width: 240px;
+}
+
+/* 게임 오버: 붉은 색조 */
+#screen-end.over .kicker,
+#screen-end.over .stat-value.accent {
+  color: #ff6b8f;
+}
+
+#screen-end.over .end-title {
+  color: #fff0f3;
+  text-shadow: -4px 0 0 rgba(53, 240, 255, 0.6), 4px 0 0 rgba(255, 30, 80, 0.85), 0 0 26px rgba(255, 30, 80, 0.8);
+  animation: glitch 3s steps(1) infinite;
+}
+
+#screen-end.over .terminal {
+  background: rgba(18, 4, 9, 0.88);
+  border-color: var(--red);
+  box-shadow: 0 0 24px rgba(255, 61, 110, 0.35), inset 0 0 24px rgba(255, 61, 110, 0.08);
+}
+
+#screen-end.over .stat-card {
+  border-color: #4a1a28;
+  background: rgba(30, 8, 14, 0.7);
+}
+
+#screen-end.over .btn.primary {
+  border-color: #ff8fab;
+  background: var(--red);
+  color: #12030a;
+  box-shadow: 0 0 20px rgba(255, 61, 110, 0.6);
+}
+
+#screen-end:not(.over) #btn-retry {
+  display: none;
+}
+
+@keyframes glitch {
+  0%, 92%, 100% { transform: translate(0, 0); }
+  93% { transform: translate(-4px, 1px); }
+  95% { transform: translate(3px, -2px); }
+  97% { transform: translate(-2px, 0); }
+}
+
+/* 동작 줄이기 설정 */
+@media (prefers-reduced-motion: reduce) {
+  .cursor,
+  #screen-end.over .end-title,
+  .battle-panel.hurt {
+    animation: none;
+  }
+  .float.hit,
+  .float.miss {
+    animation: none;
+    opacity: 1;
+  }
 }
