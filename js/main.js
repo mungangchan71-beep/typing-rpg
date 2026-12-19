@@ -1,0 +1,254 @@
+// 게임 흐름: 화면 전환, 문제 출제, 제한 시간, 전투 진행
+import { initScene } from './scene.js';
+import { TypingController } from './typing.js';
+import { getWords, pickWord } from './words.js';
+import { Battle } from './battle.js';
+import { MAX_STAGE, STAGES, NEXT_PROMPT_DELAY, STAGE_END_DELAY } from './config.js';
+
+const JOB_NAMES = { warrior: '전사', mage: '마법사', tank: '탱커', healer: '힐러' };
+const JOB_KEYS = { 1: 'warrior', 2: 'mage', 3: 'tank', 4: 'healer' };
+const LANGUAGE_NAMES = { ko: '한글', en: '영어' };
+
+const $ = (id) => document.getElementById(id);
+
+const state = {
+  language: 'ko',
+  job: 'warrior',
+  battle: null,
+  currentWord: null,
+  timer: { raf: 0, deadline: 0, limitMs: 0 },
+  nextPromptTimeout: 0,
+};
+
+// ---------- 화면 전환 ----------
+const screens = {
+  start: $('screen-start'),
+  battle: $('screen-battle'),
+  result: $('screen-result'),
+  end: $('screen-end'),
+};
+let currentScreen = 'start';
+
+function showScreen(name) {
+  currentScreen = name;
+  for (const [key, el] of Object.entries(screens)) {
+    el.classList.toggle('active', key === name);
+  }
+  if (name !== 'battle') {
+    stopTimer();
+    clearTimeout(state.nextPromptTimeout);
+    typing.disable();
+  }
+}
+
+// ---------- 타자 입력 ----------
+const typing = new TypingController({
+  promptEl: $('prompt-text'),
+  sourceEl: $('prompt-source'),
+  inputEl: $('typing-input'),
+  onSubmit: (result) => {
+    if (!state.timer.raf) return; // 판정 사이 쉬는 동안은 무시
+    stopTimer();
+    applyResult(result);
+  },
+});
+
+// ---------- 제한 시간 ----------
+const timeFill = $('time-fill');
+const timeText = $('time-text');
+
+function startTimer(limitSec) {
+  stopTimer();
+  state.timer.limitMs = limitSec * 1000;
+  state.timer.deadline = performance.now() + state.timer.limitMs;
+  const tick = () => {
+    const remaining = state.timer.deadline - performance.now();
+    const ratio = Math.max(0, remaining / state.timer.limitMs);
+    timeFill.style.width = `${ratio * 100}%`;
+    timeFill.classList.toggle('low', ratio < 0.25);
+    timeText.textContent = `${Math.max(0, remaining / 1000).toFixed(1)}초`;
+    if (remaining <= 0) {
+      state.timer.raf = 0;
+      onTimeout();
+      return;
+    }
+    state.timer.raf = requestAnimationFrame(tick);
+  };
+  state.timer.raf = requestAnimationFrame(tick);
+}
+
+function stopTimer() {
+  cancelAnimationFrame(state.timer.raf);
+  state.timer.raf = 0;
+}
+
+function onTimeout() {
+  const typed = typing.currentInput();
+  typing.reset();
+  applyResult({
+    success: false,
+    timeout: true,
+    typed,
+    target: state.currentWord.text,
+    strokes: 0,
+    elapsedMs: state.timer.limitMs,
+  });
+}
+
+// ---------- 전투 진행 ----------
+function nextPrompt() {
+  const { battle } = state;
+  state.currentWord = pickWord(getWords(battle.language, battle.stage), state.currentWord);
+  const { text, poet, title } = state.currentWord;
+  typing.setPrompt(text, `— ${poet}, 「${title}」`);
+  typing.enable();
+  startTimer(battle.timeLimit(text));
+}
+
+function applyResult(result) {
+  const { battle } = state;
+  const out = battle.resolve(result);
+  updateHud();
+  showFloat(out);
+
+  if (out.monsterDead || out.playerDead) {
+    typing.disable();
+    const summary = battle.finishStage();
+    setTimeout(() => {
+      if (out.playerDead) showEnd(false);
+      else if (battle.stage >= MAX_STAGE) showEnd(true);
+      else showResult(summary);
+    }, STAGE_END_DELAY);
+    return;
+  }
+
+  typing.reset();
+  state.nextPromptTimeout = setTimeout(nextPrompt, NEXT_PROMPT_DELAY);
+}
+
+function startStage(stage) {
+  const { battle } = state;
+  battle.startStage(stage);
+  state.currentWord = null;
+  $('stage-label').textContent = `STAGE ${stage}`;
+  $('stage-sub').textContent = battle.cfg.boss;
+  $('player-name').textContent = JOB_NAMES[battle.job];
+  $('player-icon').setAttribute('href', `#icon-${battle.job}`);
+  updateHud();
+  showScreen('battle');
+  nextPrompt();
+}
+
+function newGame(stage = 1) {
+  state.battle = new Battle({ job: state.job, language: state.language });
+  startStage(stage);
+}
+
+// ---------- 전투 화면 표시 ----------
+function updateHud() {
+  const b = state.battle;
+  $('monster-hp-fill').style.width = `${(b.monsterHp / b.monsterMax) * 100}%`;
+  $('monster-hp-text').textContent = `${b.monsterHp} / ${b.monsterMax}`;
+  $('player-hp-fill').style.width = `${(b.playerHp / b.playerMax) * 100}%`;
+  $('player-hp-text').textContent = `${b.playerHp} / ${b.playerMax}`;
+
+  // 연속 성공 칸: 5칸을 채우면 능력 발동, 다음 성공부터 다시 1칸
+  const lit = b.combo === 0 ? 0 : ((b.combo - 1) % 5) + 1;
+  const pips = $('combo-pips');
+  [...pips.children].forEach((pip, i) => pip.classList.toggle('on', i < lit));
+  pips.setAttribute('aria-label', `연속 성공 ${b.combo}번`);
+  $('combo-count').textContent = b.combo;
+}
+
+function restartAnimation(el, className) {
+  el.classList.remove('hit', 'miss', 'hurt');
+  void el.offsetWidth; // 같은 애니메이션을 다시 시작하기 위해 레이아웃을 한 번 읽는다
+  el.classList.add(className);
+}
+
+function showFloat(out) {
+  const el = $('float-text');
+  el.textContent = `-${out.damage}`;
+  restartAnimation(el, out.hit ? 'hit' : 'miss');
+  if (!out.hit) restartAnimation(document.querySelector('.battle-panel'), 'hurt');
+}
+
+// ---------- 결과 화면 ----------
+function formatTime(ms) {
+  const total = Math.round(ms / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+function showResult(summary) {
+  const { battle } = state;
+  const next = STAGES[battle.stage];
+  $('result-kicker').textContent = `> STAGE ${battle.stage} COMPLETE`;
+  $('result-stage').textContent = `STAGE ${battle.stage}`;
+  $('result-speed').textContent = summary.speed;
+  $('result-accuracy').textContent = summary.accuracy;
+  $('result-combo').textContent = summary.maxCombo;
+  $('result-time').textContent = formatTime(summary.playMs);
+  $('next-title').textContent = `NEXT ▸ STAGE ${battle.stage + 1}`;
+  $('next-boss').textContent = next.boss;
+  $('next-info').textContent = `${next.prompt} · 글자당 ${next.charTime[battle.language]}초`;
+  showScreen('result');
+  $('btn-next-stage').focus();
+}
+
+function showEnd(cleared) {
+  const { battle } = state;
+  const total = battle.totalSummary();
+  screens.end.classList.toggle('over', !cleared);
+  $('end-kicker').textContent = cleared ? `STAGE 1 – ${MAX_STAGE} COMPLETE` : `> HP 0 · STAGE ${battle.stage}`;
+  $('end-title').textContent = cleared ? 'ALL CLEAR' : 'GAME OVER';
+  $('end-sub').textContent = cleared ? '모든 스테이지 클리어! 거인이 쓰러졌다' : '거인의 돌에 쓰러졌다';
+  $('end-record').textContent = `${cleared ? 'FINAL RECORD' : 'RECORD'} / ${LANGUAGE_NAMES[battle.language]} · ${JOB_NAMES[battle.job]}`;
+  $('end-speed').textContent = total.speed;
+  $('end-time').textContent = formatTime(total.playMs);
+  $('end-accuracy').textContent = total.accuracy;
+  $('end-stage').textContent = cleared ? MAX_STAGE : battle.stage;
+  $('btn-retry').textContent = `STAGE ${battle.stage}부터 다시`;
+  showScreen('end');
+  (cleared ? $('btn-to-start') : $('btn-retry')).focus();
+}
+
+// ---------- 시작 화면: 언어·직업 선택 ----------
+function selectIn(group, attr, value) {
+  group.querySelectorAll('button').forEach((b) => {
+    const on = b.dataset[attr] === value;
+    b.classList.toggle('selected', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+}
+
+function setupChoiceGroup(groupId, attr, onSelect) {
+  const group = $(groupId);
+  group.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    selectIn(group, attr, button.dataset[attr]);
+    onSelect(button.dataset[attr]);
+  });
+}
+
+setupChoiceGroup('language-choices', 'language', (v) => { state.language = v; });
+setupChoiceGroup('job-choices', 'job', (v) => { state.job = v; });
+
+// 시작 화면 키보드: 1~4로 직업 선택, Enter로 시작
+document.addEventListener('keydown', (event) => {
+  if (currentScreen !== 'start' || event.isComposing) return;
+  if (JOB_KEYS[event.key]) {
+    state.job = JOB_KEYS[event.key];
+    selectIn($('job-choices'), 'job', state.job);
+  } else if (event.key === 'Enter' && !event.target.closest('button')) {
+    newGame();
+  }
+});
+
+$('btn-new-game').addEventListener('click', () => newGame());
+$('btn-next-stage').addEventListener('click', () => startStage(state.battle.stage + 1));
+$('btn-retry').addEventListener('click', () => newGame(state.battle.stage));
+$('btn-to-start').addEventListener('click', () => showScreen('start'));
+
+// ---------- 3D 장면 ----------
+initScene($('scene-container'));
