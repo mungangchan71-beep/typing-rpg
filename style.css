@@ -259,6 +259,47 @@ html, body {
   font-size: 1.8rem;
   letter-spacing: 0.04em;
   min-height: 2.4rem;
+  white-space: pre-wrap;
+}
+
+/* 출제 문장 글자별 색 */
+.char {
+  color: #c9c8d4;
+}
+
+.char.correct {
+  color: var(--player);
+}
+
+.char.wrong {
+  color: #fff;
+  background: var(--monster);
+  border-radius: 3px;
+}
+
+.char.pending {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 6px;
+}
+
+.char.cursor {
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+.feedback {
+  min-height: 1.4rem;
+  text-align: center;
+  font-weight: bold;
+}
+
+.feedback.success {
+  color: var(--player);
+}
+
+.feedback.fail {
+  color: var(--monster);
 }
 
 .prompt-source {

@@ -70,11 +70,12 @@
 
     <div class="battle-bottom">
       <div class="prompt-box">
-        <div class="prompt-text" id="prompt-text">(2단계에서 출제 문장이 여기에 나옵니다)</div>
+        <div class="prompt-text" id="prompt-text"></div>
         <div class="prompt-source" id="prompt-source"></div>
       </div>
       <div class="bar time-bar"><div class="bar-fill time" id="time-fill"></div></div>
-      <input type="text" id="typing-input" class="typing-input" placeholder="여기에 입력하고 Enter" autocomplete="off" disabled>
+      <input type="text" id="typing-input" class="typing-input" placeholder="여기에 입력하고 Enter" autocomplete="off" spellcheck="false" disabled>
+      <div class="feedback" id="feedback"></div>
       <div class="status-row">
         <div class="bar-wrap">
           <span class="bar-name" id="player-name">전사</span>
