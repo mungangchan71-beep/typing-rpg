@@ -107,6 +107,21 @@ export class TypingController {
     this.render();
   }
 
+  /** 지금 입력창에 든 글자 */
+  currentInput() {
+    return this.inputEl.value.normalize('NFC');
+  }
+
+  /** 시간 초과 등으로 입력을 비운다: 한글 조합 중이어도 조합을 끊는다 */
+  reset() {
+    this.submitAfterComposition = false;
+    const hadFocus = document.activeElement === this.inputEl;
+    this.inputEl.blur();
+    this.inputEl.value = '';
+    this.composing = false;
+    if (hadFocus && this.enabled) this.inputEl.focus();
+  }
+
   enable() {
     this.enabled = true;
     this.inputEl.disabled = false;
@@ -136,7 +151,7 @@ export class TypingController {
       } else {
         span.className = 'char';
       }
-      if (i === typed.length) span.classList.add('cursor');
+      if (i === typed.length) span.classList.add('cursor-at');
       fragment.appendChild(span);
     });
 
