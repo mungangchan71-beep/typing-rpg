@@ -24,3 +24,11 @@ export const MAX_STAGE = STAGES.length;
 export const NEXT_PROMPT_DELAY = 250;
 // 보스나 내가 쓰러진 뒤 결과 화면으로 넘어가기까지 (밀리초)
 export const STAGE_END_DELAY = 900;
+
+// 직업 능력: 연속 성공이 이 횟수의 배수가 될 때마다 발동
+export const ABILITY = {
+  every: 5,
+  warriorMultiplier: 2, // 전사: 그 공격의 데미지 배율
+  reflectMultiplier: 2, // 마법사: 받은 데미지의 몇 배를 보스에게 돌려주나
+  healRatio: 0.1, // 힐러: 최대 체력 대비 회복량
+};

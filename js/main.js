@@ -8,6 +8,8 @@ import { MAX_STAGE, STAGES, NEXT_PROMPT_DELAY, STAGE_END_DELAY } from './config.
 const JOB_NAMES = { warrior: '전사', mage: '마법사', tank: '탱커', healer: '힐러' };
 const JOB_KEYS = { 1: 'warrior', 2: 'mage', 3: 'tank', 4: 'healer' };
 const LANGUAGE_NAMES = { ko: '한글', en: '영어' };
+// 반사권·무효권을 쓰는 직업
+const TOKENS = { mage: { label: '반사권', key: 'reflectTokens' }, tank: { label: '무효권', key: 'shieldTokens' } };
 
 const $ = (id) => document.getElementById(id);
 
@@ -134,6 +136,13 @@ function startStage(stage) {
   $('stage-sub').textContent = battle.cfg.boss;
   $('player-name').textContent = JOB_NAMES[battle.job];
   $('player-icon').setAttribute('href', `#icon-${battle.job}`);
+  const token = TOKENS[battle.job];
+  $('tokens').hidden = !token;
+  if (token) {
+    $('token-icon').setAttribute('href', `#icon-${battle.job}`);
+    $('token-label').textContent = token.label;
+  }
+  $('ability-text').classList.remove('show');
   updateHud();
   showScreen('battle');
   nextPrompt();
@@ -158,19 +167,45 @@ function updateHud() {
   [...pips.children].forEach((pip, i) => pip.classList.toggle('on', i < lit));
   pips.setAttribute('aria-label', `연속 성공 ${b.combo}번`);
   $('combo-count').textContent = b.combo;
+
+  const token = TOKENS[b.job];
+  if (token) {
+    const count = b[token.key];
+    $('token-count').textContent = `×${count}`;
+    $('tokens').classList.toggle('empty', count === 0);
+  }
 }
 
 function restartAnimation(el, className) {
-  el.classList.remove('hit', 'miss', 'hurt');
+  el.classList.remove('hit', 'miss', 'hurt', 'show');
   void el.offsetWidth; // 같은 애니메이션을 다시 시작하기 위해 레이아웃을 한 번 읽는다
   el.classList.add(className);
 }
 
 function showFloat(out) {
   const el = $('float-text');
-  el.textContent = `-${out.damage}`;
+  el.textContent = out.blocked ? '막음!' : `-${out.damage}`;
   restartAnimation(el, out.hit ? 'hit' : 'miss');
-  if (!out.hit) restartAnimation(document.querySelector('.battle-panel'), 'hurt');
+  if (!out.hit && !out.blocked) restartAnimation(document.querySelector('.battle-panel'), 'hurt');
+
+  const message = abilityMessage(out);
+  if (message) {
+    const ability = $('ability-text');
+    ability.textContent = message;
+    restartAnimation(ability, 'show');
+  }
+}
+
+function abilityMessage(out) {
+  switch (out.ability) {
+    case 'double': return `2배 공격! -${out.damage}`;
+    case 'reflectToken': return '반사권 +1';
+    case 'shieldToken': return '무효권 +1';
+    case 'heal': return out.heal > 0 ? `회복 +${out.heal}` : '체력 가득!';
+  }
+  if (out.blocked) return '무효권으로 공격을 막았다';
+  if (out.reflected) return `반사! 보스에게 -${out.reflected}`;
+  return '';
 }
 
 // ---------- 결과 화면 ----------
