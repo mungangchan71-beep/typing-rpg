@@ -825,3 +825,41 @@ input:focus-visible {
     opacity: 1;
   }
 }
+
+/* ---------- 넘어가기 확인 창 ---------- */
+.confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 3, 8, 0.6);
+}
+
+.confirm[hidden] {
+  display: none;
+}
+
+.confirm-box {
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 320px;
+}
+
+.confirm-text {
+  font-size: 18px;
+  color: var(--bright);
+  text-align: center;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.confirm-actions .btn {
+  flex: 1;
+}

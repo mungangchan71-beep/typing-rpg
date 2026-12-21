@@ -100,9 +100,8 @@ export class TypingController {
   setPrompt(text, source = '') {
     this.target = text.normalize('NFC');
     this.sourceEl.textContent = source;
-    this.inputEl.value = '';
+    this.clearInput(); // 앞 문제 뒤 쉬는 동안 조합하던 글자가 새 문제로 넘어오지 않게 끊는다
     this.inputEl.maxLength = this.target.length + 5;
-    this.submitAfterComposition = false;
     this.startedAt = performance.now();
     this.render();
   }
@@ -114,6 +113,11 @@ export class TypingController {
 
   /** 시간 초과 등으로 입력을 비운다: 한글 조합 중이어도 조합을 끊는다 */
   reset() {
+    this.clearInput();
+  }
+
+  /** 입력창을 비운다. 값만 지우면 IME가 조합하던 글자를 되살리므로 포커스를 잠깐 뺐다가 돌려준다 */
+  clearInput() {
     this.submitAfterComposition = false;
     const hadFocus = document.activeElement === this.inputEl;
     this.inputEl.blur();
