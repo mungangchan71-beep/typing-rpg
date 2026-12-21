@@ -22,9 +22,10 @@ const TWO_STROKE_JAMO = new Set('ㄲㄸㅃㅆㅉㅒㅖㄳㄵㄶㄺㄻㄼㄽㄾ�
 // 영어 자판에서 Shift를 함께 누르는 기호
 const SHIFT_SYMBOLS = new Set('~!@#$%^&*()_+{}|:"<>?');
 
+// text는 NFC로 정규화된 문자열이어야 한다
 export function countStrokes(text) {
   let strokes = 0;
-  for (const ch of text.normalize('NFC')) {
+  for (const ch of text) {
     const code = ch.codePointAt(0);
     if (code >= HANGUL_START && code <= HANGUL_END) {
       const index = code - HANGUL_START;
@@ -32,9 +33,7 @@ export function countStrokes(text) {
       const jung = Math.floor((index % 588) / 28);
       const jong = index % 28;
       strokes += CHO_STROKES[cho] + JUNG_STROKES[jung] + JONG_STROKES[jong];
-    } else if (TWO_STROKE_JAMO.has(ch)) {
-      strokes += 2;
-    } else if ((ch >= 'A' && ch <= 'Z') || SHIFT_SYMBOLS.has(ch)) {
+    } else if (TWO_STROKE_JAMO.has(ch) || (ch >= 'A' && ch <= 'Z') || SHIFT_SYMBOLS.has(ch)) {
       strokes += 2;
     } else {
       strokes += 1;
@@ -59,14 +58,17 @@ export class TypingController {
     this.onSubmit = onSubmit;
 
     this.target = '';
+    this.targetStrokes = 0;
     this.composing = false;
     this.submitAfterComposition = false;
+    this.pendingSubmit = 0; // 조합이 끝난 뒤로 미룬 판정의 타이머
     this.lastSubmitAt = 0;
     this.startedAt = 0;
-    this.enabled = false;
 
     inputEl.addEventListener('compositionstart', () => {
       this.composing = true;
+      // 앞선 조합이 compositionend 없이 끊겼다면 그때 누른 Enter는 버린다
+      this.submitAfterComposition = false;
     });
 
     inputEl.addEventListener('compositionend', () => {
@@ -75,7 +77,7 @@ export class TypingController {
       // 조합 중에 Enter를 눌렀다면, 조합이 끝난 지금 판정한다
       if (this.submitAfterComposition) {
         this.submitAfterComposition = false;
-        setTimeout(() => this.submit(), 0);
+        this.pendingSubmit = setTimeout(() => this.submit(), 0);
       }
     });
 
@@ -94,17 +96,33 @@ export class TypingController {
     // 타자 연습이므로 붙여넣기와 끌어다 놓기는 막는다
     inputEl.addEventListener('paste', (event) => event.preventDefault());
     inputEl.addEventListener('drop', (event) => event.preventDefault());
+
+    // 입력이 켜져 있는데 포커스가 다른 곳(장면 클릭 등)에 가 있으면,
+    // 키를 누르는 순간 입력창으로 되돌려 그 키가 입력창에 들어가게 한다
+    document.addEventListener('keydown', (event) => {
+      if (inputEl.disabled || document.activeElement === inputEl) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === 'Tab' || event.key === 'Escape') return;
+      if (document.activeElement?.matches('button, input, select, textarea')) return;
+      inputEl.focus();
+    });
+  }
+
+  /** 미뤄 둔 판정을 취소한다 */
+  cancelPendingSubmit() {
+    this.submitAfterComposition = false;
+    clearTimeout(this.pendingSubmit);
   }
 
   /** 새 문제를 낸다 */
   setPrompt(text, source = '') {
     this.target = text.normalize('NFC');
+    this.targetStrokes = countStrokes(this.target);
     this.sourceEl.textContent = source;
-    this.inputEl.value = '';
-    this.inputEl.maxLength = this.target.length + 5;
-    this.submitAfterComposition = false;
+    this.clearInput(); // 앞 문제 뒤 쉬는 동안 조합하던 글자가 새 문제로 넘어오지 않게 끊는다
     this.startedAt = performance.now();
     this.render();
+    if (!this.inputEl.disabled) this.inputEl.focus();
   }
 
   /** 지금 입력창에 든 글자 */
@@ -114,23 +132,27 @@ export class TypingController {
 
   /** 시간 초과 등으로 입력을 비운다: 한글 조합 중이어도 조합을 끊는다 */
   reset() {
-    this.submitAfterComposition = false;
+    this.clearInput();
+  }
+
+  /** 입력창을 비운다. 값만 지우면 IME가 조합하던 글자를 되살리므로 포커스를 잠깐 뺐다가 돌려준다 */
+  clearInput() {
+    this.cancelPendingSubmit();
     const hadFocus = document.activeElement === this.inputEl;
     this.inputEl.blur();
     this.inputEl.value = '';
     this.composing = false;
-    if (hadFocus && this.enabled) this.inputEl.focus();
+    if (hadFocus && !this.inputEl.disabled) this.inputEl.focus();
   }
 
   enable() {
-    this.enabled = true;
     this.inputEl.disabled = false;
     this.inputEl.focus();
   }
 
   disable() {
-    this.enabled = false;
     this.inputEl.disabled = true;
+    this.cancelPendingSubmit();
   }
 
   /** 입력과 출제 문장을 비교해 글자마다 색을 칠한다 */
@@ -138,7 +160,11 @@ export class TypingController {
     const typed = [...this.inputEl.value.normalize('NFC')];
     const target = [...this.target];
     // 조합 중이면 마지막 글자는 아직 완성되지 않은 글자다
-    const pendingIndex = this.composing ? typed.length - 1 : -1;
+    const hasPending = this.composing && typed.length > 0;
+    const pendingIndex = hasPending ? typed.length - 1 : -1;
+    // 완성된 글자 수. 커서는 그다음 칸(조합 중이면 조합 중인 칸)에 둔다
+    const doneCount = hasPending ? typed.length - 1 : typed.length;
+    const cursorIndex = doneCount;
 
     const fragment = document.createDocumentFragment();
     target.forEach((ch, i) => {
@@ -151,16 +177,22 @@ export class TypingController {
       } else {
         span.className = 'char';
       }
-      if (i === typed.length) span.classList.add('cursor-at');
+      if (i === cursorIndex) span.classList.add('cursor-at');
       fragment.appendChild(span);
     });
 
-    // 출제 문장보다 더 친 글자는 빨간 칸으로 보여 준다
-    const extra = typed.length - target.length;
+    // 출제 문장보다 더 친 글자는 빨간 칸으로 보여 준다 (조합 중인 글자는 판정하지 않는다)
+    const extra = doneCount - target.length;
     if (extra > 0) {
       const span = document.createElement('span');
-      span.className = 'char wrong extra';
+      span.className = 'char wrong';
       span.textContent = '·'.repeat(extra);
+      fragment.appendChild(span);
+    }
+    if (pendingIndex >= target.length) {
+      const span = document.createElement('span');
+      span.className = 'char pending';
+      span.textContent = typed[pendingIndex];
       fragment.appendChild(span);
     }
 
@@ -169,7 +201,7 @@ export class TypingController {
 
   /** Enter: 판정해서 결과를 넘긴다 */
   submit() {
-    if (!this.enabled) return;
+    if (this.inputEl.disabled) return;
     const typed = this.inputEl.value.normalize('NFC');
     if (typed.length === 0) return; // 빈 입력은 무시
 
@@ -179,7 +211,7 @@ export class TypingController {
     this.lastSubmitAt = now;
 
     const elapsedMs = now - this.startedAt;
-    const strokes = countStrokes(this.target);
+    const strokes = this.targetStrokes;
     this.onSubmit({
       success: typed === this.target,
       typed,

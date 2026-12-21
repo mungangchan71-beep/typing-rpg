@@ -1,20 +1,49 @@
 // 전투 규칙: 체력, 데미지, 제한 시간, 연속 성공, 기록
 // 화면은 다루지 않고 숫자만 계산한다.
 import { ABILITY, BASE_TIME, PLAYER, STAGES } from './config.js';
+import { countStrokes } from './typing.js';
 
 function emptyStats() {
   return { strokes: 0, typingMs: 0, correctChars: 0, totalChars: 0, maxCombo: 0, playMs: 0 };
 }
 
-/** 글자 위치마다 맞은 수와 비교한 글자 수 */
+/**
+ * 맞게 친 글자와 비교한 글자 수.
+ * 글자를 하나 빼먹거나 더 쳐도 뒤 글자가 모두 틀린 것으로 밀리지 않도록,
+ * 편집 거리(고치는 데 드는 최소 횟수)로 두 문장을 맞춰 본 뒤 맞은 글자를 고른다.
+ * @returns {{matched: string, correct: number, total: number}}
+ */
 export function compareChars(typed, target) {
   const a = [...typed];
   const b = [...target];
-  let correct = 0;
-  for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    if (a[i] === b[i]) correct += 1;
+  // d[i][j]: a의 앞 i글자를 b의 앞 j글자로 고치는 최소 횟수
+  const d = Array.from({ length: a.length + 1 }, (_, i) =>
+    Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+    }
   }
-  return { correct, total: Math.max(a.length, b.length) };
+  // 끝에서부터 거꾸로 따라가며 그대로 맞은 글자를 모은다
+  const matched = [];
+  let i = a.length;
+  let j = b.length;
+  while (i > 0 && j > 0) {
+    if (a[i - 1] === b[j - 1] && d[i][j] === d[i - 1][j - 1]) {
+      matched.push(a[i - 1]);
+      i -= 1;
+      j -= 1;
+    } else if (d[i][j] === d[i - 1][j - 1] + 1) {
+      i -= 1;
+      j -= 1;
+    } else if (d[i][j] === d[i - 1][j] + 1) {
+      i -= 1;
+    } else {
+      j -= 1;
+    }
+  }
+  return { matched: matched.reverse().join(''), correct: matched.length, total: Math.max(a.length, b.length) };
 }
 
 export class Battle {
@@ -47,21 +76,23 @@ export class Battle {
 
   /**
    * 판정 결과를 전투에 반영한다.
-   * @param {{success: boolean, typed: string, target: string, strokes: number, elapsedMs: number}} r
+   * @param {{success: boolean, typed: string, target: string, elapsedMs: number}} r
    * @returns {{hit: boolean, damage: number, ability: string|null, heal: number,
    *   blocked: boolean, reflected: number, monsterDead: boolean, playerDead: boolean}}
    *   ability: 이번에 발동한 능력 ('double' | 'reflectToken' | 'shieldToken' | 'heal')
    */
   resolve(r) {
-    const chars = compareChars(r.typed, r.target);
+    // countStrokes는 NFC 문자열을 받으므로 여기서 맞춰 둔다 (시간 초과 때는 원문 그대로 온다)
+    const chars = compareChars(r.typed.normalize('NFC'), r.target.normalize('NFC'));
     this.stats.correctChars += chars.correct;
     this.stats.totalChars += chars.total;
     this.stats.typingMs += r.elapsedMs;
+    // 타수: 틀린 문제나 시간 초과여도 맞게 친 글자의 키 수는 센다
+    this.stats.strokes += countStrokes(chars.matched);
 
     const out = { hit: r.success, damage: 0, ability: null, heal: 0, blocked: false, reflected: 0 };
 
     if (r.success) {
-      this.stats.strokes += r.strokes;
       this.combo += 1;
       this.stats.maxCombo = Math.max(this.stats.maxCombo, this.combo);
       out.damage = PLAYER.damage;
