@@ -78,7 +78,8 @@ export class Battle {
    * @returns {{hit: boolean, damage: number, monsterDead: boolean, playerDead: boolean}}
    */
   resolve(r) {
-    const chars = compareChars(r.typed, r.target);
+    // countStrokes는 NFC 문자열을 받으므로 여기서 맞춰 둔다 (시간 초과 때는 원문 그대로 온다)
+    const chars = compareChars(r.typed.normalize('NFC'), r.target.normalize('NFC'));
     this.stats.correctChars += chars.correct;
     this.stats.totalChars += chars.total;
     this.stats.typingMs += r.elapsedMs;
