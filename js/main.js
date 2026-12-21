@@ -21,6 +21,7 @@ const state = {
   currentWord: null,
   timer: { raf: 0, deadline: 0, limitMs: 0 },
   nextPromptTimeout: 0,
+  retryStage: 1,
 };
 
 // ---------- 화면 전환 ----------
@@ -93,7 +94,6 @@ function onTimeout() {
     timeout: true,
     typed,
     target: state.currentWord.text,
-    strokes: 0,
     elapsedMs: state.timer.limitMs,
   });
 }
@@ -172,7 +172,12 @@ function continueGame() {
 }
 
 // 쓰러진 스테이지부터 다시: 그 스테이지 기록만 지우고, 앞에서 깬 기록은 이어 간다
+// 모두 깬 뒤에는 STAGE 1부터 새 게임을 한다
 function retryStage() {
+  if (state.retryStage === 1) {
+    newGame();
+    return;
+  }
   state.battle.restoreCheckpoint();
   startStage(state.battle.stage);
 }
@@ -266,7 +271,9 @@ function showEnd(cleared) {
   $('end-time').textContent = formatTime(total.playMs);
   $('end-accuracy').textContent = total.accuracy;
   $('end-stage').textContent = cleared ? MAX_STAGE : battle.stage;
-  $('btn-retry').textContent = `STAGE ${battle.stage}부터 다시`;
+  // 게임 오버면 쓰러진 스테이지부터, 모두 깼으면 처음부터 다시 한다
+  state.retryStage = cleared ? 1 : battle.stage;
+  $('btn-retry').textContent = `STAGE ${state.retryStage}부터 다시`;
 
   const reached = cleared ? MAX_STAGE : battle.stage;
   const isNew = updateRecord(battle.language, battle.job, {
@@ -351,6 +358,47 @@ $('btn-to-start').addEventListener('click', () => {
 });
 
 refreshStartPanel();
+
+// ---------- 결과·종료 화면: Enter로 넘어가기 전에 한 번 묻는다 ----------
+// 답을 내던 버릇대로 Enter를 눌러 기록을 보기도 전에 넘어가는 일을 막는다.
+// 마우스로 누르면 묻지 않고 바로 넘어간다.
+const confirmBox = $('confirm');
+let confirmTarget = null; // '예'를 누르면 누를 버튼
+
+function openConfirm(button) {
+  confirmTarget = button;
+  confirmBox.hidden = false;
+  $('btn-confirm-no').focus(); // Enter를 계속 눌러도 넘어가지 않도록 '아니오'에 둔다
+}
+
+function closeConfirm() {
+  const target = confirmTarget;
+  confirmTarget = null;
+  confirmBox.hidden = true;
+  return target;
+}
+
+document.addEventListener('keydown', (event) => {
+  if (!confirmBox.hidden) {
+    if (event.key === 'Escape') closeConfirm()?.focus();
+    // 확인 창 안에서만 Tab이 돌게 한다
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const other = document.activeElement === $('btn-confirm-yes') ? 'btn-confirm-no' : 'btn-confirm-yes';
+      $(other).focus();
+    }
+    return;
+  }
+  if (currentScreen !== 'result' && currentScreen !== 'end') return;
+  if (event.key !== 'Enter') return;
+  const button = event.target.closest?.('button');
+  if (!button) return;
+  event.preventDefault(); // 버튼이 바로 눌리지 않게 막는다
+  openConfirm(button);
+});
+
+$('btn-confirm-yes').addEventListener('click', () => closeConfirm()?.click());
+$('btn-confirm-no').addEventListener('click', () => closeConfirm()?.focus());
 
 // ---------- 3D 장면 ----------
 initScene($('scene-container'));

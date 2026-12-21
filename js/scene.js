@@ -46,7 +46,9 @@ export function initScene(container) {
 
   clock = new THREE.Clock();
   window.addEventListener('resize', onResize);
-  reduceMotion.addEventListener('change', applyMotion);
+  // Safari 13 이하는 MediaQueryList에 addEventListener가 없다
+  if (reduceMotion.addEventListener) reduceMotion.addEventListener('change', applyMotion);
+  else reduceMotion.addListener(applyMotion);
   applyMotion();
 }
 
