@@ -28,6 +28,16 @@ export const SAMPLE_WORDS = {
   ],
 };
 
+/**
+ * 스테이지에 맞는 문제 목록.
+ * 지금은 임시 목록에서 1~2스테이지는 단어(띄어쓰기 없음), 3스테이지부터는 구절을 쓴다.
+ */
+export function getWords(language, stage) {
+  const list = SAMPLE_WORDS[language];
+  const filtered = list.filter((w) => (stage <= 2 ? !w.text.includes(' ') : w.text.includes(' ')));
+  return filtered.length ? filtered : list;
+}
+
 /** 같은 문제가 연달아 나오지 않게 무작위로 하나 고른다 */
 export function pickWord(list, previous) {
   if (list.length === 1) return list[0];

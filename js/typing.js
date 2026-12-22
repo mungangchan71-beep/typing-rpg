@@ -23,7 +23,7 @@ const TWO_STROKE_JAMO = new Set('ㄲㄸㅃㅆㅉㅒㅖㄳㄵㄶㄺㄻㄼㄽㄾ�
 const SHIFT_SYMBOLS = new Set('~!@#$%^&*()_+{}|:"<>?');
 
 // text는 NFC로 정규화된 문자열이어야 한다
-function countStrokes(text) {
+export function countStrokes(text) {
   let strokes = 0;
   for (const ch of text) {
     const code = ch.codePointAt(0);
@@ -119,11 +119,30 @@ export class TypingController {
     this.target = text.normalize('NFC');
     this.targetStrokes = countStrokes(this.target);
     this.sourceEl.textContent = source;
-    this.inputEl.value = '';
-    this.cancelPendingSubmit();
+    this.clearInput(); // 앞 문제 뒤 쉬는 동안 조합하던 글자가 새 문제로 넘어오지 않게 끊는다
     this.startedAt = performance.now();
     this.render();
     if (!this.inputEl.disabled) this.inputEl.focus();
+  }
+
+  /** 지금 입력창에 든 글자 */
+  currentInput() {
+    return this.inputEl.value.normalize('NFC');
+  }
+
+  /** 시간 초과 등으로 입력을 비운다: 한글 조합 중이어도 조합을 끊는다 */
+  reset() {
+    this.clearInput();
+  }
+
+  /** 입력창을 비운다. 값만 지우면 IME가 조합하던 글자를 되살리므로 포커스를 잠깐 뺐다가 돌려준다 */
+  clearInput() {
+    this.cancelPendingSubmit();
+    const hadFocus = document.activeElement === this.inputEl;
+    this.inputEl.blur();
+    this.inputEl.value = '';
+    this.composing = false;
+    if (hadFocus && !this.inputEl.disabled) this.inputEl.focus();
   }
 
   enable() {
@@ -158,7 +177,7 @@ export class TypingController {
       } else {
         span.className = 'char';
       }
-      if (i === cursorIndex) span.classList.add('cursor');
+      if (i === cursorIndex) span.classList.add('cursor-at');
       fragment.appendChild(span);
     });
 
