@@ -257,9 +257,21 @@ input:focus-visible {
   color: var(--muted);
 }
 
+.best-line {
+  margin-top: auto;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+.best-line strong {
+  color: var(--cyan);
+  font-weight: 700;
+}
+
 /* 일반 버튼 */
 .actions {
-  margin-top: auto;
+  margin-top: 4px;
 }
 
 .btn {
@@ -276,6 +288,13 @@ input:focus-visible {
   background: var(--magenta);
   color: #0a0612;
   box-shadow: 0 0 20px rgba(255, 62, 165, 0.6);
+}
+
+.btn small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--dim);
 }
 
 .btn.primary:hover {
@@ -800,8 +819,26 @@ input:focus-visible {
 }
 
 .end-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
   font-size: 13px;
   color: var(--dim);
+}
+
+.new-badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0a0612;
+  background: var(--magenta);
+  box-shadow: 0 0 10px var(--magenta);
+}
+
+.new-badge[hidden] {
+  display: none;
 }
 
 .stat-cards {
