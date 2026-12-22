@@ -393,6 +393,73 @@ input:focus-visible {
   color: var(--bright);
 }
 
+/* 직업 능력 알림 */
+.ability-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 200px;
+  text-align: center;
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--magenta-soft);
+  text-shadow: 0 0 18px rgba(255, 62, 165, 0.9);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.ability-text.show {
+  animation: ability-pop 1.2s ease-out forwards;
+}
+
+@keyframes ability-pop {
+  0% { transform: scale(0.7); opacity: 0; }
+  15% { transform: scale(1.1); opacity: 1; }
+  70% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
+/* 반사권·무효권 개수 */
+.tokens {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--magenta);
+  border-radius: 4px;
+  background: rgba(255, 62, 165, 0.08);
+}
+
+.tokens[hidden] {
+  display: none;
+}
+
+.tokens .job-icon {
+  stroke: var(--magenta-soft);
+}
+
+.tokens.empty {
+  border-color: #5a3a50;
+  background: transparent;
+}
+
+.tokens.empty .job-icon {
+  stroke: #6f8893;
+}
+
+.token-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.token-count {
+  min-width: 3ch;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--bright);
+}
+
 /* 데미지 숫자 */
 .float {
   position: absolute;
@@ -818,6 +885,10 @@ input:focus-visible {
   #screen-end.over .end-title,
   .battle-panel.hurt {
     animation: none;
+  }
+  .ability-text.show {
+    animation: none;
+    opacity: 1;
   }
   .float.hit,
   .float.miss {

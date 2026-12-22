@@ -1,6 +1,6 @@
 // 전투 규칙: 체력, 데미지, 제한 시간, 연속 성공, 기록
-// 화면은 다루지 않고 숫자만 계산한다. 직업 능력은 4단계에서 resolve()에 붙인다.
-import { BASE_TIME, PLAYER, STAGES } from './config.js';
+// 화면은 다루지 않고 숫자만 계산한다.
+import { ABILITY, BASE_TIME, PLAYER, STAGES } from './config.js';
 import { countStrokes } from './typing.js';
 
 function emptyStats() {
@@ -63,6 +63,8 @@ export class Battle {
     this.playerMax = PLAYER.hp;
     this.playerHp = PLAYER.hp; // 스테이지마다 가득 채운다
     this.combo = 0;
+    this.reflectTokens = 0; // 마법사 반사권
+    this.shieldTokens = 0; // 탱커 무효권
     this.stats = emptyStats();
     this.stageStartedAt = performance.now();
   }
@@ -75,7 +77,9 @@ export class Battle {
   /**
    * 판정 결과를 전투에 반영한다.
    * @param {{success: boolean, typed: string, target: string, elapsedMs: number}} r
-   * @returns {{hit: boolean, damage: number, monsterDead: boolean, playerDead: boolean}}
+   * @returns {{hit: boolean, damage: number, ability: string|null, heal: number,
+   *   blocked: boolean, reflected: number, monsterDead: boolean, playerDead: boolean}}
+   *   ability: 이번에 발동한 능력 ('double' | 'reflectToken' | 'shieldToken' | 'heal')
    */
   resolve(r) {
     // countStrokes는 NFC 문자열을 받으므로 여기서 맞춰 둔다 (시간 초과 때는 원문 그대로 온다)
@@ -86,18 +90,59 @@ export class Battle {
     // 타수: 틀린 문제나 시간 초과여도 맞게 친 글자의 키 수는 센다
     this.stats.strokes += countStrokes(chars.matched);
 
+    const out = { hit: r.success, damage: 0, ability: null, heal: 0, blocked: false, reflected: 0 };
+
     if (r.success) {
       this.combo += 1;
       this.stats.maxCombo = Math.max(this.stats.maxCombo, this.combo);
-      const damage = PLAYER.damage;
-      this.monsterHp = Math.max(0, this.monsterHp - damage);
-      return { hit: true, damage, monsterDead: this.monsterHp === 0, playerDead: false };
+      out.damage = PLAYER.damage;
+
+      if (this.combo % ABILITY.every === 0) {
+        switch (this.job) {
+          case 'warrior':
+            out.ability = 'double';
+            out.damage *= ABILITY.warriorMultiplier;
+            break;
+          case 'mage':
+            out.ability = 'reflectToken';
+            this.reflectTokens += 1;
+            break;
+          case 'tank':
+            out.ability = 'shieldToken';
+            this.shieldTokens += 1;
+            break;
+          case 'healer': {
+            out.ability = 'heal';
+            const before = this.playerHp;
+            this.playerHp = Math.min(this.playerMax, this.playerHp + Math.round(this.playerMax * ABILITY.healRatio));
+            out.heal = this.playerHp - before;
+            break;
+          }
+        }
+      }
+      this.monsterHp = Math.max(0, this.monsterHp - out.damage);
+    } else {
+      this.combo = 0;
+      out.damage = this.cfg.monsterDamage;
+
+      if (this.shieldTokens > 0) {
+        // 탱커: 무효권 1개로 공격을 막는다
+        this.shieldTokens -= 1;
+        out.blocked = true;
+        out.damage = 0;
+      } else if (this.reflectTokens > 0) {
+        // 마법사: 데미지는 그대로 받고, 2배를 보스에게 돌려준다
+        this.reflectTokens -= 1;
+        out.reflected = out.damage * ABILITY.reflectMultiplier;
+        this.monsterHp = Math.max(0, this.monsterHp - out.reflected);
+      }
+      this.playerHp = Math.max(0, this.playerHp - out.damage);
     }
 
-    this.combo = 0;
-    const damage = this.cfg.monsterDamage;
-    this.playerHp = Math.max(0, this.playerHp - damage);
-    return { hit: false, damage, monsterDead: false, playerDead: this.playerHp === 0 };
+    out.monsterDead = this.monsterHp === 0;
+    // 반사로 보스와 내가 함께 쓰러지면 보스를 먼저 쓰러뜨린 것으로 본다
+    out.playerDead = this.playerHp === 0 && !out.monsterDead;
+    return out;
   }
 
   /** 스테이지가 끝났을 때 한 번 부른다: 이번 스테이지 기록을 전체 기록에 더한다 */

@@ -106,6 +106,7 @@
     </div>
 
     <div class="float" id="float-text" aria-live="polite"></div>
+    <div class="ability-text" id="ability-text" aria-live="polite"></div>
 
     <div class="battle-panel">
       <div class="prompt-box">
@@ -128,6 +129,11 @@
         <div class="player-job">
           <span class="job-badge"><svg class="job-icon" aria-hidden="true"><use id="player-icon" href="#icon-warrior"/></svg></span>
           <span class="player-name" id="player-name">전사</span>
+        </div>
+        <div class="tokens" id="tokens" hidden>
+          <svg class="job-icon" aria-hidden="true"><use id="token-icon" href="#icon-mage"/></svg>
+          <span class="token-label" id="token-label">반사권</span>
+          <span class="token-count" id="token-count">×0</span>
         </div>
         <div class="bar-row">
           <span class="bar-name">HP</span>
