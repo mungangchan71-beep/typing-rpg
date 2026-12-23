@@ -1,5 +1,5 @@
 // 게임 흐름: 화면 전환, 문제 출제, 제한 시간, 전투 진행
-import { initScene } from './scene.js';
+import { initScene, showBattle, hideBattle } from './scene.js';
 import { TypingController } from './typing.js';
 import { getWords, pickWord } from './words.js';
 import { Battle } from './battle.js';
@@ -39,6 +39,7 @@ function showScreen(name) {
     el.classList.toggle('active', key === name);
   }
   if (name !== 'battle') {
+    hideBattle();
     stopTimer();
     clearTimeout(state.nextPromptTimeout);
     typing.disable();
@@ -152,6 +153,7 @@ function startStage(stage) {
   $('ability-text').classList.remove('show');
   updateHud();
   showScreen('battle');
+  showBattle(battle.job);
   nextPrompt();
 }
 
