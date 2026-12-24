@@ -10,12 +10,13 @@ export const PLAYER = {
 
 // 스테이지별 설정
 // charTime: 언어별 글자당 시간 (한글 한 글자 ≈ 2.5타, 영어 한 글자 = 1타)
+// 영어 값은 10단계 모의 플레이로 맞췄다: 실제 시 구절로 재면 같은 스테이지에서 두 언어가 요구하는 타수가 같다
 export const STAGES = [
   { charTime: { ko: 0.8, en: 0.32 }, monsterHp: 100, monsterDamage: 15, prompt: '짧은 단어', boss: '털복숭이 거인이 나타났다' },
-  { charTime: { ko: 0.7, en: 0.28 }, monsterHp: 120, monsterDamage: 17, prompt: '긴 단어', boss: '거인이 더 커졌다' },
-  { charTime: { ko: 0.6, en: 0.24 }, monsterHp: 140, monsterDamage: 19, prompt: '시 한 줄', boss: '어깨에 이빨 달린 입이 생겼다' },
-  { charTime: { ko: 0.5, en: 0.2 }, monsterHp: 160, monsterDamage: 21, prompt: '시 한두 줄', boss: '거인이 네 다리로 일어선다' },
-  { charTime: { ko: 0.4, en: 0.16 }, monsterHp: 200, monsterDamage: 25, prompt: '긴 시 구절', boss: '녹색 털, 빨간 눈의 최종 보스' },
+  { charTime: { ko: 0.7, en: 0.27 }, monsterHp: 120, monsterDamage: 17, prompt: '긴 단어', boss: '거인이 더 커졌다' },
+  { charTime: { ko: 0.6, en: 0.275 }, monsterHp: 140, monsterDamage: 19, prompt: '시 한 줄', boss: '어깨에 이빨 달린 입이 생겼다' },
+  { charTime: { ko: 0.5, en: 0.23 }, monsterHp: 160, monsterDamage: 21, prompt: '시 한두 줄', boss: '거인이 네 다리로 일어선다' },
+  { charTime: { ko: 0.4, en: 0.19 }, monsterHp: 200, monsterDamage: 25, prompt: '긴 시 구절', boss: '녹색 털, 빨간 눈의 최종 보스' },
 ];
 
 export const MAX_STAGE = STAGES.length;
