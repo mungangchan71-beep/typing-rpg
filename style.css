@@ -480,29 +480,44 @@ input:focus-visible {
 }
 
 /* 데미지 숫자 */
+.floats {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* 데미지 숫자: 위치는 3D 장면에서 맞은 캐릭터의 머리 위로 정한다 */
 .float {
   position: absolute;
-  left: 50%;
-  top: 140px;
+  translate: -50% -100%;
   font-size: 40px;
   font-weight: 700;
+  white-space: nowrap;
   pointer-events: none;
   opacity: 0;
+  animation: float-up 0.9s ease-out forwards;
 }
 
 .float.hit {
   color: var(--cyan-soft);
   text-shadow: 0 0 14px rgba(53, 240, 255, 0.9);
-  animation: float-up 0.9s ease-out forwards;
 }
 
 .float.miss {
   color: var(--red);
   text-shadow: 0 0 14px rgba(255, 61, 110, 0.9);
-  top: auto;
-  bottom: 330px;
-  left: 30%;
-  animation: float-up 0.9s ease-out forwards;
+}
+
+.float.block {
+  color: #b9dcff;
+  text-shadow: 0 0 14px rgba(142, 197, 255, 0.9);
+}
+
+.float.reflect {
+  color: #d9c4ff;
+  font-size: 48px;
+  text-shadow: 0 0 16px rgba(180, 140, 255, 0.95);
 }
 
 @keyframes float-up {
@@ -927,8 +942,7 @@ input:focus-visible {
     animation: none;
     opacity: 1;
   }
-  .float.hit,
-  .float.miss {
+  .float {
     animation: none;
     opacity: 1;
   }

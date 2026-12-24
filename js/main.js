@@ -1,5 +1,5 @@
 // 게임 흐름: 화면 전환, 문제 출제, 제한 시간, 전투 진행
-import { initScene, showBattle, hideBattle } from './scene.js';
+import { initScene, showBattle, hideBattle, playResult } from './scene.js';
 import { TypingController } from './typing.js';
 import { getWords, pickWord } from './words.js';
 import { Battle } from './battle.js';
@@ -113,12 +113,15 @@ function applyResult(result) {
   const { battle } = state;
   const out = battle.resolve(result);
   updateHud();
-  showFloat(out);
+  showAbility(out);
+  // 3D 연출 (돌이 날아가 맞는 순간 등에 데미지 숫자가 뜬다)
+  const scene = playResult(out, showDamage);
 
   if (out.monsterDead || out.playerDead) {
     typing.disable();
     const summary = battle.finishStage();
-    setTimeout(() => {
+    // 쓰러지는 장면까지 보여 준 뒤 결과 화면으로 넘어간다
+    scene.then(() => setTimeout(() => {
       if (out.playerDead) {
         showEnd(false);
       } else if (battle.stage >= MAX_STAGE) {
@@ -128,7 +131,7 @@ function applyResult(result) {
         saveProgress({ language: battle.language, job: battle.job, stage: battle.stage + 1, total: battle.total });
         showResult(summary);
       }
-    }, STAGE_END_DELAY);
+    }, STAGE_END_DELAY));
     return;
   }
 
@@ -153,7 +156,7 @@ function startStage(stage) {
   $('ability-text').classList.remove('show');
   updateHud();
   showScreen('battle');
-  showBattle(battle.job);
+  showBattle(battle.job, stage);
   nextPrompt();
 }
 
@@ -213,12 +216,19 @@ function restartAnimation(el, className) {
   el.classList.add(className);
 }
 
-function showFloat(out) {
-  const el = $('float-text');
-  el.textContent = out.blocked ? '막음!' : `-${out.damage}`;
-  restartAnimation(el, out.hit ? 'hit' : 'miss');
-  if (!out.hit && !out.blocked) restartAnimation(document.querySelector('.battle-panel'), 'hurt');
+// 데미지 숫자: 맞은 캐릭터의 머리 위에 떠올랐다 사라진다
+function showDamage({ x, y, text, kind }) {
+  const el = document.createElement('div');
+  el.className = `float ${kind}`;
+  el.textContent = text;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  $('floats').append(el);
+  setTimeout(() => el.remove(), 1000);
+  if (kind === 'miss') restartAnimation(document.querySelector('.battle-panel'), 'hurt');
+}
 
+function showAbility(out) {
   const message = abilityMessage(out);
   if (message) {
     const ability = $('ability-text');
