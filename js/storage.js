@@ -3,6 +3,7 @@
 
 const RECORDS_KEY = 'typing-rpg:records';
 const PROGRESS_KEY = 'typing-rpg:progress';
+const MUTED_KEY = 'typing-rpg:muted';
 
 function load(key) {
   try {
@@ -74,4 +75,13 @@ export function saveProgress(progress) {
 
 export function clearProgress() {
   save(PROGRESS_KEY, null);
+}
+
+/** 음소거 설정 (다음에 열어도 그대로) */
+export function getMuted() {
+  return load(MUTED_KEY) === true;
+}
+
+export function saveMuted(muted) {
+  save(MUTED_KEY, muted);
 }

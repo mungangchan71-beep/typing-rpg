@@ -3,7 +3,8 @@ import { initScene, showBattle, hideBattle, playResult } from './scene.js';
 import { TypingController } from './typing.js';
 import { getWords, pickWord } from './words.js';
 import { Battle } from './battle.js';
-import { getRecord, updateRecord, getProgress, saveProgress, clearProgress } from './storage.js';
+import { getRecord, updateRecord, getProgress, saveProgress, clearProgress, getMuted, saveMuted } from './storage.js';
+import { initAudio, sfx, startBgm, stopBgm, setMuted, isMuted } from './audio.js';
 import { MAX_STAGE, STAGES, NEXT_PROMPT_DELAY, STAGE_END_DELAY } from './config.js';
 
 const JOB_NAMES = { warrior: '전사', mage: '마법사', tank: '탱커', healer: '힐러' };
@@ -40,6 +41,7 @@ function showScreen(name) {
   }
   if (name !== 'battle') {
     hideBattle();
+    stopBgm();
     stopTimer();
     clearTimeout(state.nextPromptTimeout);
     typing.disable();
@@ -120,8 +122,12 @@ function applyResult(result) {
   if (out.monsterDead || out.playerDead) {
     typing.disable();
     const summary = battle.finishStage();
-    // 쓰러지는 장면까지 보여 준 뒤 결과 화면으로 넘어간다
-    scene.then(() => setTimeout(() => {
+    // 쓰러지는 장면까지 보여 준 뒤 음악을 멈추고 결과 화면으로 넘어간다
+    scene.then(() => {
+      stopBgm(0.4);
+      if (out.playerDead) sfx.gameOver();
+      else sfx.clear();
+    }).then(() => setTimeout(() => {
       if (out.playerDead) {
         showEnd(false);
       } else if (battle.stage >= MAX_STAGE) {
@@ -157,6 +163,8 @@ function startStage(stage) {
   updateHud();
   showScreen('battle');
   showBattle(battle.job, stage);
+  sfx.boss();
+  startBgm(stage);
   nextPrompt();
 }
 
@@ -225,10 +233,15 @@ function showDamage({ x, y, text, kind }) {
   el.style.top = `${y}px`;
   $('floats').append(el);
   setTimeout(() => el.remove(), 1000);
+  if (kind === 'hit') sfx.hit(text.endsWith('!'));
+  else if (kind === 'miss') sfx.rock(state.battle.stage >= MAX_STAGE);
+  else if (kind === 'block') sfx.block();
+  else if (kind === 'reflect') sfx.reflect();
   if (kind === 'miss') restartAnimation(document.querySelector('.battle-panel'), 'hurt');
 }
 
 function showAbility(out) {
+  if (out.ability && out.ability !== 'double') sfx.ability(out.ability);
   const message = abilityMessage(out);
   if (message) {
     const ability = $('ability-text');
@@ -404,13 +417,35 @@ document.addEventListener('keydown', (event) => {
   if (currentScreen !== 'result' && currentScreen !== 'end') return;
   if (event.key !== 'Enter') return;
   const button = event.target.closest?.('button');
-  if (!button) return;
+  if (!button || button.id === 'btn-mute') return;
   event.preventDefault(); // 버튼이 바로 눌리지 않게 막는다
   openConfirm(button);
 });
 
 $('btn-confirm-yes').addEventListener('click', () => closeConfirm()?.click());
 $('btn-confirm-no').addEventListener('click', () => closeConfirm()?.focus());
+
+// ---------- 소리 ----------
+initAudio({ muted: getMuted() });
+$('typing-input').addEventListener('input', () => sfx.type());
+
+const muteButton = $('btn-mute');
+function showMuted() {
+  const muted = isMuted();
+  muteButton.setAttribute('aria-pressed', String(muted));
+  const label = muted ? '소리 켜기' : '소리 끄기';
+  muteButton.setAttribute('aria-label', label);
+  muteButton.title = label;
+  $('mute-icon').setAttribute('href', muted ? '#icon-mute' : '#icon-sound');
+}
+// 마우스로 눌러도 입력창의 포커스를 빼앗지 않는다
+muteButton.addEventListener('mousedown', (event) => event.preventDefault());
+muteButton.addEventListener('click', () => {
+  setMuted(!isMuted());
+  saveMuted(isMuted());
+  showMuted();
+});
+showMuted();
 
 // ---------- 3D 장면 ----------
 initScene($('scene-container'));

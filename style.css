@@ -51,6 +51,36 @@ input:focus-visible {
   display: block;
 }
 
+/* ---------- 음소거 버튼 ---------- */
+.mute-btn {
+  position: fixed;
+  top: 24px;
+  right: 32px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 62px; /* 전투 화면 위쪽 체력 바와 높이를 맞춘다 */
+  border: 1px solid rgba(53, 240, 255, 0.55);
+  border-radius: 6px;
+  background: rgba(6, 10, 20, 0.78);
+  cursor: pointer;
+}
+
+.mute-btn .job-icon {
+  width: 26px;
+  height: 26px;
+  stroke: var(--cyan);
+}
+
+.mute-btn:hover {
+  border-color: var(--cyan);
+}
+
+.mute-btn[aria-pressed="true"] .job-icon {
+  stroke: var(--dim);
+}
+
 /* ---------- 화면 전환 ---------- */
 .screen {
   position: fixed;
@@ -123,7 +153,7 @@ input:focus-visible {
 .side-panel {
   position: absolute;
   right: 64px;
-  top: 64px;
+  top: 104px; /* 오른쪽 위 음소거 버튼 아래부터 */
   bottom: 64px;
   width: 480px;
   display: flex;
@@ -323,7 +353,7 @@ input:focus-visible {
 .topbar {
   position: absolute;
   left: 32px;
-  right: 32px;
+  right: 100px; /* 오른쪽 위 음소거 버튼 자리 */
   top: 24px;
   display: flex;
   align-items: center;
