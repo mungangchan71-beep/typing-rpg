@@ -1,4 +1,4 @@
-// 도형으로 만든 임시 모델: 직업 4종과 괴물 자리
+// 도형으로 만든 임시 모델: 직업 4종과 괴물 5단계
 // 11단계에서 Blender 모델(.glb)이 준비되면 이 모델 대신 불러온다.
 import * as THREE from 'three';
 
@@ -14,7 +14,11 @@ const SKIN = 0xf0c8a0;
 
 // theme.material(color, options)로 테마에 맞는 재질을 만든다 (표준 / 만화풍)
 function part(geometry, theme, color, options) {
-  const mesh = new THREE.Mesh(geometry, theme.material(color, options));
+  const material = theme.material(color, options);
+  // 맞았을 때 번쩍인 뒤 돌아갈 원래 빛
+  material.userData.baseEmissive = material.emissive.clone();
+  material.userData.baseIntensity = material.emissiveIntensity;
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
@@ -156,45 +160,190 @@ function addGear(job, look, theme, body, arms) {
   }
 }
 
-// 괴물 자리를 잡아 두는 임시 거인 (8단계에서 진화하는 모델로 바꾼다)
-export function createMonsterPlaceholder(theme) {
+
+// ---------- 괴물: 스테이지마다 진화하는 털복숭이 거인 ----------
+// 1 털복숭이 유인원 거인 → 2 더 커짐 → 3 어깨에 이빨 난 입 → 4 네 다리와 말발굽 → 5 녹색 털, 빨간 눈
+// 얼굴은 -x 쪽(플레이어 쪽)을 본다. 발은 y = 0에 닿는다.
+const MONSTER_SCALE = [1, 1.3, 1.4, 1.15, 1.25];
+
+export function createMonster(stage, theme) {
+  const final = stage >= 5;
+  const fur = final ? 0x3f7a3a : 0x7a5234;
+  const skin = final ? 0x6b9a5c : 0xa88262;
+  const armRadius = final ? 0.46 : 0.32;
+  const rand = seeded(stage * 11);
+
   const root = new THREE.Group();
-  root.name = 'monster';
-  const fur = 0x7a5234;
+  root.name = `monster-${stage}`;
+  // rig: 일어서기(앞발 들기)를 할 때 도는 축. 두 발 괴물은 발밑, 네 발 괴물은 뒷다리
+  const rig = new THREE.Group();
+  root.add(rig);
   const body = new THREE.Group();
-  root.add(body);
-  for (const z of [-0.6, 0.6]) {
-    const leg = part(new THREE.CapsuleGeometry(0.38, 1.1, 4, 12), theme, fur);
-    leg.position.set(0, 0.95, z);
-    body.add(leg);
+  rig.add(body);
+
+  let waistY = 1.8;
+  let waistX = 0;
+  const frontLegs = [];
+  if (stage >= 4) {
+    // 켄타우로스처럼 말의 몸통과 네 다리, 말발굽
+    const back = 3.2;
+    rig.position.x = back;
+    body.position.x = -back;
+    const barrel = part(new THREE.CapsuleGeometry(0.95, 2.4, 8, 16), theme, fur);
+    barrel.rotation.z = Math.PI / 2;
+    barrel.position.set(1.55, 2.35, 0);
+    body.add(barrel);
+    const tail = part(new THREE.ConeGeometry(0.28, 1.6, 8), theme, fur);
+    tail.position.set(4.3, 2.2, 0);
+    tail.rotation.z = -2.3;
+    body.add(tail);
+    for (const x of [0, back]) {
+      for (const z of [-0.55, 0.55]) {
+        const leg = new THREE.Group();
+        leg.position.set(x, 2, z);
+        const thigh = part(new THREE.CapsuleGeometry(0.3, 1.3, 4, 10), theme, fur);
+        thigh.position.y = -0.95;
+        const hoof = part(new THREE.CylinderGeometry(0.3, 0.36, 0.32, 12), theme, 0x2a2420);
+        hoof.position.y = -1.84;
+        leg.add(thigh, hoof);
+        body.add(leg);
+        if (x === 0) frontLegs.push(leg);
+      }
+    }
+    waistY = 2.75;
+    waistX = -0.4;
+  } else {
+    for (const z of [-0.6, 0.6]) {
+      const leg = part(new THREE.CapsuleGeometry(0.38, 1.1, 4, 12), theme, fur);
+      leg.position.set(0, 0.95, z);
+      body.add(leg);
+    }
   }
+
+  // 상체: 허리를 축으로 숙이고 젖힌다
+  const upper = new THREE.Group();
+  upper.position.set(waistX, waistY, 0);
+  body.add(upper);
   const torso = part(new THREE.CapsuleGeometry(1.15, 1.4, 8, 18), theme, fur);
-  torso.position.y = 2.9;
+  torso.position.y = 1.1;
   torso.scale.set(0.85, 1, 1);
-  body.add(torso);
-  const belly = part(new THREE.SphereGeometry(0.8, 16, 12), theme, 0xa88262);
-  belly.position.set(-0.55, 2.7, 0);
+  const belly = part(new THREE.SphereGeometry(0.8, 16, 12), theme, skin);
+  belly.position.set(-0.55, 0.9, 0);
   belly.scale.set(0.5, 1, 1);
-  body.add(belly);
-  const head = part(new THREE.SphereGeometry(0.62, 18, 14), theme, fur);
-  head.position.set(-0.2, 4.7, 0);
-  body.add(head);
-  const face = part(new THREE.SphereGeometry(0.42, 16, 12), theme, 0xa88262);
-  face.position.set(-0.5, 4.6, 0);
-  face.scale.set(0.6, 0.9, 1);
-  body.add(face);
+  upper.add(torso, belly);
+
+  // 털 뭉치: 몸통과 어깨에 삐죽한 털
+  for (let i = 0; i < 40; i++) {
+    const tuft = part(new THREE.ConeGeometry(0.16 + rand() * 0.1, 0.5 + rand() * 0.3, 5), theme, fur);
+    const a = rand() * Math.PI * 2;
+    const y = 0.4 + rand() * 1.8;
+    // 배와 얼굴 쪽(-x)은 비워 둔다
+    if (Math.cos(a) < -0.2) continue;
+    const dir = new THREE.Vector3(Math.cos(a) * 0.85, 0.35, Math.sin(a)).normalize();
+    tuft.position.set(dir.x * 0.98, y, dir.z * 1.15);
+    tuft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    upper.add(tuft);
+  }
+
+  // 머리
+  const head = new THREE.Group();
+  head.position.set(-0.2, 2.9, 0);
+  upper.add(head);
+  const skull = part(new THREE.SphereGeometry(0.62, 18, 14), theme, fur);
+  const face = part(new THREE.SphereGeometry(0.5, 16, 12), theme, skin);
+  face.position.set(-0.3, -0.08, 0);
+  face.scale.set(0.65, 0.95, 1.05);
+  head.add(skull, face);
+  for (let i = 0; i < 6; i++) {
+    const tuft = part(new THREE.ConeGeometry(0.12, 0.4, 5), theme, fur);
+    tuft.position.set(0.1 - i * 0.08, 0.55, (i - 2.5) * 0.14);
+    tuft.rotation.set((i - 2.5) * 0.25, 0, 0.3);
+    head.add(tuft);
+  }
   for (const z of [-0.18, 0.18]) {
-    const eye = part(new THREE.SphereGeometry(0.07, 8, 8), theme, 0x1a1208);
-    eye.position.set(-0.74, 4.75, z);
-    body.add(eye);
+    const eye = part(new THREE.SphereGeometry(final ? 0.1 : 0.07, 10, 8), theme, final ? 0xff2a2a : 0x1a1208, { glow: final });
+    eye.position.set(-0.6, 0.06, z);
+    head.add(eye);
+    if (final) {
+      // 화난 눈썹: 가운데로 내려간다
+      const brow = part(new THREE.BoxGeometry(0.08, 0.08, 0.3), theme, 0x1d3a1b);
+      brow.position.set(-0.66, 0.24, z * 1.1);
+      brow.rotation.x = z > 0 ? 0.5 : -0.5;
+      head.add(brow);
+    }
   }
-  // 땅에 닿을 듯한 긴 팔
+  const mouth = part(new THREE.BoxGeometry(0.06, 0.06, final ? 0.36 : 0.24), theme, 0x2a0d0d);
+  mouth.position.set(-0.6, -0.3, 0);
+  if (final) mouth.rotation.x = 0;
+  head.add(mouth);
+
+  // 어깨 입 (3단계부터): 아래턱이 벌어지며 으르렁댄다
+  const jaws = [];
+  if (stage >= 3) {
+    for (const z of [-1.0, 1.0]) {
+      const m = new THREE.Group();
+      m.position.set(-0.25, 2.1, z);
+      m.scale.setScalar(1.35);
+      const top = part(new THREE.SphereGeometry(0.36, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), theme, fur);
+      const inside = part(new THREE.SphereGeometry(0.31, 12, 10), theme, 0xb3202c);
+      inside.scale.set(1, 0.45, 1);
+      const jaw = new THREE.Group();
+      const bottom = part(new THREE.SphereGeometry(0.34, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), theme, fur);
+      jaw.add(bottom);
+      for (let k = 0; k < 4; k++) {
+        const a = Math.PI * 0.6 + (k / 3) * Math.PI * 0.8;
+        const upTooth = part(new THREE.ConeGeometry(0.05, 0.18, 6), theme, 0xf4f0e0);
+        upTooth.position.set(Math.cos(a) * 0.27, -0.06, Math.sin(a) * 0.27);
+        upTooth.rotation.x = Math.PI;
+        m.add(upTooth);
+        const lowTooth = part(new THREE.ConeGeometry(0.045, 0.15, 6), theme, 0xf4f0e0);
+        lowTooth.position.set(Math.cos(a + 0.25) * 0.25, 0.04, Math.sin(a + 0.25) * 0.25);
+        jaw.add(lowTooth);
+      }
+      // 입은 앞(-x)으로 벌어진다: 아래턱의 축을 뒤쪽에 둔다
+      jaw.position.x = 0.25;
+      bottom.position.x = -0.25;
+      jaw.children.forEach((c) => { if (c !== bottom) c.position.x -= 0.25; });
+      m.add(top, inside, jaw);
+      m.rotation.y = z > 0 ? -0.5 : 0.5;
+      upper.add(m);
+      jaws.push(jaw);
+    }
+  }
+
+  // 땅에 닿을 듯한 긴 팔: 어깨를 축으로 돈다
+  const arms = [];
   for (const z of [-1.35, 1.35]) {
-    const arm = part(new THREE.CapsuleGeometry(0.32, 2.4, 4, 12), theme, fur);
-    arm.position.set(-0.1, 2.5, z);
-    arm.rotation.x = z > 0 ? -0.12 : 0.12;
-    body.add(arm);
+    const pivot = new THREE.Group();
+    pivot.position.set(-0.1, 1.8, z);
+    const arm = part(new THREE.CapsuleGeometry(armRadius, 2.4, 4, 12), theme, fur);
+    arm.position.y = -1.4;
+    const fist = part(new THREE.SphereGeometry(armRadius * 1.35, 12, 10), theme, skin);
+    fist.position.y = -2.85;
+    pivot.add(arm, fist);
+    pivot.rotation.x = z > 0 ? -0.12 : 0.12;
+    upper.add(pivot);
+    const hand = new THREE.Group();
+    hand.position.y = -2.85;
+    pivot.add(hand);
+    arms.push({ pivot, hand });
   }
-  root.userData.body = body;
+
+  root.scale.setScalar(MONSTER_SCALE[stage - 1]);
+  root.userData = { rig, body, upper, head, arms, jaws, frontLegs, quadruped: stage >= 4, final };
   return root;
+}
+
+// 던지는 돌
+export function createRock(theme, size) {
+  const rock = part(new THREE.DodecahedronGeometry(size, 0), theme, 0x8d8a86);
+  rock.material.flatShading = true;
+  return rock;
+}
+
+function seeded(seed) {
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
 }
