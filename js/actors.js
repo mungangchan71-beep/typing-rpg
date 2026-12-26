@@ -1,6 +1,7 @@
 // 도형으로 만든 임시 모델: 직업 4종과 괴물 5단계
 // 11단계에서 Blender 모델(.glb)이 준비되면 이 모델 대신 불러온다.
 import * as THREE from 'three';
+import { instantiate, hasModel, playClip } from './models.js';
 
 // 직업마다 몸 색과 장비
 const JOB_LOOK = {
@@ -346,4 +347,88 @@ function seeded(seed) {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
+}
+
+// ---------- Blender 모델이 있으면 그것을 쓴다 ----------
+// 모델은 통째로 움직이는 동작(걷기, 점프, 기울기, 쓰러지기)을 임시 모델과 똑같이 받는다.
+// 팔다리 동작은 모델 안의 애니메이션(idle, attack, throw, hit, die, slam)이 맡는다.
+
+export function createPlayerActor(job, theme) {
+  const shape = createPlayer(job, theme);
+  const rig = instantiate(`player-${job}`, 1.9, 1);
+  if (!rig) return shape;
+  disposeShape(shape);
+
+  const root = new THREE.Group();
+  root.name = `player-${job}-glb`;
+  const body = new THREE.Group();
+  body.add(rig.object);
+  root.add(body);
+  // 연출 코드가 쓰는 팔 자리: 보이지 않는 빈 그룹 (손은 앞쪽 가슴 높이)
+  const arms = {};
+  for (const side of ['front', 'back']) {
+    const pivot = new THREE.Group();
+    pivot.position.set(0, 1.3, side === 'front' ? 0.3 : -0.3);
+    const hand = new THREE.Group();
+    hand.position.set(0.35, -0.3, 0);
+    pivot.add(hand);
+    body.add(pivot);
+    arms[side] = { pivot, hand };
+  }
+  root.userData = { body, arms, anim: rig };
+  playClip(rig, 'idle');
+  return root;
+}
+
+export function createMonsterActor(stage, theme) {
+  const shape = createMonster(stage, theme);
+  if (!hasModel(`monster-${stage}`)) return shape;
+  // 임시 모델과 같은 키로 맞춘다
+  const shapeBox = new THREE.Box3().setFromObject(shape);
+  const height = shapeBox.max.y - shapeBox.min.y;
+  disposeShape(shape);
+  const rig = instantiate(`monster-${stage}`, height, -1);
+  if (!rig) return createMonster(stage, theme);
+
+  const root = new THREE.Group();
+  root.name = `monster-${stage}-glb`;
+  const pivot = new THREE.Group(); // 일어서기 축
+  const body = new THREE.Group();
+  const upper = new THREE.Group(); // 맞을 때 기우는 부분 (모델 전체)
+  root.add(pivot);
+  pivot.add(body);
+  body.add(upper);
+  upper.add(rig.object);
+  const box = new THREE.Box3().setFromObject(rig.object);
+  const size = box.getSize(new THREE.Vector3());
+  // 네 발 괴물은 뒷다리(모델 뒤끝)를 축으로 일어선다
+  if (stage >= 4) {
+    pivot.position.x = box.max.x;
+    body.position.x = -box.max.x;
+  }
+  const head = new THREE.Group();
+  head.position.set(box.min.x * 0.6, box.max.y * 0.9, 0);
+  body.add(head);
+  // 돌이 나오는 손 자리: 앞쪽 위
+  const arms = [0, 1].map((i) => {
+    const armPivot = new THREE.Group();
+    armPivot.position.set(box.min.x * 0.3, size.y * 0.7, i ? size.z * 0.3 : -size.z * 0.3);
+    const hand = new THREE.Group();
+    hand.position.y = size.y * 0.1;
+    armPivot.add(hand);
+    upper.add(armPivot);
+    return { pivot: armPivot, hand };
+  });
+  root.userData = { rig: pivot, body, upper, head, arms, jaws: [], frontLegs: [], quadruped: stage >= 4, final: stage >= 5, anim: rig };
+  playClip(rig, 'idle');
+  return root;
+}
+
+export function createRockActor(theme, size) {
+  const rig = instantiate('rock', size * 1.6, 1);
+  return rig ? rig.object : createRock(theme, size);
+}
+
+function disposeShape(object) {
+  object.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
 }

@@ -1,7 +1,8 @@
 // Three.js 전투 장면: 렌더러, 카메라, 배경(테마), 캐릭터 배치와 전투 연출
 import * as THREE from 'three';
 import { THEME } from './themes.js';
-import { createPlayer, createMonster, createRock } from './actors.js';
+import { createPlayerActor, createMonsterActor, createRockActor } from './actors.js';
+import { preloadModels, playClip } from './models.js';
 
 // 캐릭터가 서는 자리 (플레이어는 왼쪽, 괴물은 오른쪽)
 const PLAYER_POS = new THREE.Vector3(-3.2, 0, 3);
@@ -47,6 +48,8 @@ export function initScene(container) {
   scene = new THREE.Scene();
   theme = THEME;
   themeTick = theme.build(scene);
+  // models/ 폴더의 Blender 모델을 미리 불러 둔다 (없으면 임시 모델)
+  preloadModels();
 
   camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 400);
 
@@ -65,7 +68,7 @@ export function initScene(container) {
 export function showBattle(job, stage) {
   stopAllActions();
   removeActor(player);
-  player = createPlayer(job, theme);
+  player = createPlayerActor(job, theme);
   player.position.copy(PLAYER_POS);
   player.rotation.y = PLAYER_TURN;
   player.scale.setScalar(PLAYER_SCALE);
@@ -73,7 +76,7 @@ export function showBattle(job, stage) {
   playerJob = job;
 
   removeActor(monster);
-  monster = createMonster(stage, theme);
+  monster = createMonsterActor(stage, theme);
   monster.position.copy(MONSTER_POS);
   monster.rotation.y = MONSTER_TURN;
   scene.add(monster);
@@ -96,7 +99,9 @@ function removeActor(actor) {
 
 function disposeTree(object) {
   object.traverse((o) => {
-    if (o.isMesh || o.isPoints) { o.geometry.dispose(); o.material.dispose(); }
+    if (!(o.isMesh || o.isPoints)) return;
+    if (!o.userData.sharedGeometry) o.geometry.dispose();
+    for (const m of [].concat(o.material)) m.dispose();
   });
 }
 
@@ -292,6 +297,7 @@ async function playerAttack(out, gen, show) {
 
   // 앞으로 한 걸음 내디디며 무기를 휘두른다
   const restArm = arms.front.pivot.rotation.z;
+  playClip(player.userData.anim, 'attack');
   tween(140, (p) => {
     player.position.copy(from).addScaledVector(toward, 0.5 * easeOut(p));
     arms.front.pivot.rotation.z = lerp(restArm, restArm + 1.2, easeOut(p));
@@ -338,6 +344,7 @@ async function throwRocks(gen, impact, blocked) {
   const { arms, jaws } = monster.userData;
   const arm = arms[1].pivot;
   const restZ = arm.rotation.z;
+  playClip(monster.userData.anim, 'throw');
 
   // 3단계부터 어깨 입이 으르렁댄다
   if (jaws.length) {
@@ -377,6 +384,7 @@ async function slam(gen, impact) {
   const target = PLAYER_POS.clone().add(new THREE.Vector3(4.2, 0, -1.8));
   const restArms = arms.map((a) => a.pivot.rotation.z);
   const setArms = (value) => arms.forEach((a) => { a.pivot.rotation.z = value; });
+  playClip(monster.userData.anim, 'slam');
 
   await tween(400, (p) => {
     rig.rotation.z = lerp(0, -0.35, easeOut(p));
@@ -409,6 +417,13 @@ async function slam(gen, impact) {
 
 // 쓰러지기: 뒤로 넘어가며 땅에 눕는다
 async function fall(actor) {
+  // 모델에 die 애니메이션이 있으면 그것을 튼다
+  const clip = playClip(actor.userData.anim, 'die');
+  if (clip) {
+    await wait(Math.min(clip, 1.5) * 1000);
+    if (actor === monster) shake = Math.max(shake, 0.3);
+    return;
+  }
   const target = actor === player ? actor.userData.body : actor.userData.rig;
   const start = target.rotation.x;
   const dir = actor === player ? 1 : -1;
@@ -465,7 +480,7 @@ function burst(at, color, big) {
 
 // 포물선을 그리며 날아가는 돌. 막히면 튕겨 나간다
 function rock(from, to, size, blocked, delayMs) {
-  const mesh = addEffect(createRock(theme, size));
+  const mesh = addEffect(createRockActor(theme, size));
   mesh.visible = false;
   const peak = Math.max(from.y, to.y) + 2.2;
   return tween(520, (p) => {
@@ -552,6 +567,7 @@ function hurt(actor, color) {
   const materials = [];
   actor.traverse((o) => { if (o.isMesh && o.material.userData.baseEmissive) materials.push(o.material); });
   const flash = new THREE.Color(color);
+  playClip(actor.userData.anim, 'hit');
   const target = actor === player ? actor.userData.body : actor.userData.upper;
   const lean = actor === player ? 0.25 : -0.15;
   return tween(300, (p) => {
@@ -570,6 +586,8 @@ function animate() {
   now += delta;
   if (themeTick) themeTick(now);
   runTracks();
+  player?.userData.anim?.mixer.update(delta);
+  monster?.userData.anim?.mixer.update(delta);
   idle(now);
   // 화면 흔들림: 세기가 빠르게 줄어든다
   camera.position.copy(cameraBase);
